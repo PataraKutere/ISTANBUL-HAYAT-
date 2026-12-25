@@ -107,7 +107,13 @@ func _process(_delta):
 		forward.y = 0.0
 		forward = forward.normalized()
 		var target = subject.global_position - forward*(4.0 if on_foot else 8.0)*camera_zoom + Vector3.UP*(2.5 if on_foot else 4.0)*camera_zoom
-		follow_camera.global_position = follow_camera.global_position.lerp(target,1.0-exp(-7.0*_delta))
+		var look = subject.global_position+Vector3.UP*1.2
+		var query = PhysicsRayQueryParameters3D.create(look,target)
+		query.exclude = [player.get_rid(),walker.get_rid()]
+		var obstruction = get_world_3d().direct_space_state.intersect_ray(query)
+		if not obstruction.is_empty():
+			target = obstruction.position+(look-obstruction.position).normalized()*0.35
+		follow_camera.global_position = follow_camera.global_position.lerp(target,1.0-exp(-5.0*_delta))
 		follow_camera.look_at(subject.global_position+Vector3.UP*1.2,Vector3.UP)
 		follow_camera.rotation.z = 0.0
 	if is_instance_valid(player) and spawn_ready:
@@ -695,7 +701,7 @@ func build_road_chunk(records):
 	add_child(parent)
 	var mesh = ImmediateMesh.new()
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.23,0.24,0.25)
+	mat.albedo_color = Color(0.43,0.44,0.45)
 	if shared_asphalt == null:
 		var asphalt_noise = FastNoiseLite.new()
 		asphalt_noise.frequency = 0.75
@@ -716,7 +722,7 @@ func build_road_chunk(records):
 		shared_asphalt.set_meta("normal_map",bump)
 	mat.normal_enabled = true
 	mat.normal_texture = shared_asphalt.get_meta("normal_map")
-	mat.normal_scale = 0.25
+	mat.normal_scale = 0.12
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE*0.8
 	mat.roughness = 0.96
@@ -748,8 +754,8 @@ func build_road_chunk(records):
 			var key = Vector2(p[0],p[1])
 			junctions[key] = maxf(junctions.get(key,0.0),radius)
 	for key in junctions:
-		var center = Vector3(key.x,0.20,key.y)
-		var radius = junctions[key]
+		var center = Vector3(key.x,0.29,key.y)
+		var radius = junctions[key]*1.06
 		for j in range(12):
 			var a = TAU*j/12.0
 			var b = TAU*(j+1)/12.0
