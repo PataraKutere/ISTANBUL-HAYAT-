@@ -758,9 +758,9 @@ func build_road_chunk(records):
 	for key in junctions:
 		var center = Vector3(key.x,0.29,key.y)
 		var radius = junctions[key]*1.06
-		for j in range(12):
-			var a = TAU*j/12.0
-			var b = TAU*(j+1)/12.0
+		for j in range(24):
+			var a = TAU*j/24.0
+			var b = TAU*(j+1)/24.0
 			for v in [center,center+Vector3(cos(a),0,sin(a))*radius,center+Vector3(cos(b),0,sin(b))*radius]:
 				mesh.surface_set_normal(Vector3.UP)
 				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
