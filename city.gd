@@ -8,6 +8,7 @@ var player: Node3D
 var property_room: Node3D
 var property_return: Vector3
 var inside_property = false
+var garage_mode = false
 var follow_camera: Camera3D
 var camera_zoom: float = 1.0
 var camera_button: Button
@@ -184,6 +185,17 @@ func _ready():
 	home_button.position = Vector2(24,244)
 	layer.add_child(home_button)
 	home_button.pressed.connect(toggle_home)
+	var garage_button = Button.new()
+	garage_button.text = "Garaj / Çıkış"
+	garage_button.position = Vector2(24,288)
+	layer.add_child(garage_button)
+	garage_button.pressed.connect(toggle_garage)
+	var switch_button = Button.new()
+	switch_button.text = "Araç değiştir"
+	switch_button.position = Vector2(24,332)
+	layer.add_child(switch_button)
+	switch_button.pressed.connect(switch_owned_vehicle)
+	apply_vehicle_selection()
 	camera_button = Button.new()
 	camera_button.text = "Kamera: Normal"
 	camera_button.position = Vector2(24,200)
@@ -794,6 +806,7 @@ func toggle_home():
 		walker.global_position = property_return
 		walker.velocity = Vector3.ZERO
 		inside_property = false
+		garage_mode = false
 		property_room.queue_free()
 		return
 	if not career.owned_home or career.phase != 0: return
@@ -817,3 +830,39 @@ func toggle_home():
 	inside_property = true
 	walker.global_position = property_room.global_position+Vector3(0,0.2,2)
 	walker.velocity = Vector3.ZERO
+
+func toggle_garage():
+	if inside_property:
+		toggle_home()
+		return
+	if not on_foot or not is_instance_valid(walker) or not career.owned_garage or career.phase != 0: return
+	if walker.global_position.distance_to(spawn_position)>25.0: return
+	property_return = walker.global_position
+	property_room = Node3D.new()
+	add_child(property_room)
+	property_room.position = Vector3(0,2000,0)
+	room_box(property_room,Vector3(0,-0.15,0),Vector3(12,0.3,10),Color(0.35,0.35,0.35))
+	for x in [-6.0,6.0]:
+		room_box(property_room,Vector3(x,1.8,0),Vector3(0.2,3.6,10),Color(0.65,0.65,0.65))
+	for z in [-5.0,5.0]:
+		room_box(property_room,Vector3(0,1.8,z),Vector3(12,3.6,0.2),Color(0.65,0.65,0.65))
+	var lamp = OmniLight3D.new()
+	lamp.position = Vector3(0,3,0)
+	lamp.omni_range = 15.0
+	lamp.light_energy = 2.0
+	property_room.add_child(lamp)
+	inside_property = true
+	garage_mode = true
+	walker.global_position = property_room.global_position+Vector3(0,0.2,2)
+	walker.velocity = Vector3.ZERO
+
+func switch_owned_vehicle():
+	if not garage_mode or not career.owned_vehicle: return
+	career.active_vehicle = 1-career.active_vehicle
+	career.persist_economy()
+	apply_vehicle_selection()
+
+func apply_vehicle_selection():
+	if not is_instance_valid(player): return
+	player.mass = 1200.0 if career.active_vehicle == 1 else 1000.0
+	player.set_meta("owned_vehicle_slot",career.active_vehicle)
