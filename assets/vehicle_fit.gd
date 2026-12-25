@@ -35,7 +35,7 @@ static func fit(model: Node3D, length: float, bottom: float):
 
 static func front_markers(node: Node3D, result: Array[Node3D]):
 	var label = String(node.name).to_lower().replace("_","").replace("-","")
-	if "headlight" in label or "frontbumper" in label or "frontlamp" in label:
+	if "headlight" in label or "frontbumper" in label or "frontlamp" in label or label in ["wheelfl","wheelfr","steerfl","steerfr"]:
 		result.append(node)
 	for child in node.get_children():
 		if child is Node3D:
