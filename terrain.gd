@@ -18,7 +18,7 @@ func load_grid():
 	west = float(b[1])-29.164
 	north = float(b[2])-40.981
 	east = float(b[3])-29.164
-	return n > 1 and grid.size() == n*n
+	return n > 1 and grid.size() == n*n and east > west and north > south
 func height(x:float,z:float)->float:
 	if n < 2: return 0.0
 	var u = clampf((x/X-west)/(east-west),0,1)*(n-1)
