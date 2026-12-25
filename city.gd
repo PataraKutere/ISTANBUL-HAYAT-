@@ -258,7 +258,18 @@ func build_road_chunk(records):
 	add_child(parent)
 	var mesh = ImmediateMesh.new()
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.18,0.19,0.21)
+	mat.albedo_color = Color(0.23,0.24,0.25)
+	var asphalt_noise = FastNoiseLite.new()
+	asphalt_noise.frequency = 0.75
+	var asphalt = NoiseTexture2D.new()
+	asphalt.width = 128
+	asphalt.height = 128
+	asphalt.seamless = true
+	asphalt.noise = asphalt_noise
+	mat.albedo_texture = asphalt
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE*0.8
+	mat.roughness = 0.96
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, mat)
 	for road in records:
