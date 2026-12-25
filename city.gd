@@ -5,10 +5,18 @@ var road_chunks = {}
 var active_road_chunks = {}
 var active_chunks = {}
 var player: Node3D
+var follow_camera: Camera3D
 var spawn_position: Vector3
 var spawn_ready = false
 var last_chunk = Vector2i(99999,99999)
 func _process(_delta):
+	if is_instance_valid(follow_camera) and is_instance_valid(player):
+		var forward = player.global_transform.basis.z
+		forward.y = 0.0
+		forward = forward.normalized()
+		var target = player.global_position - forward*8.0 + Vector3.UP*4.0
+		follow_camera.global_position = follow_camera.global_position.lerp(target,1.0-exp(-7.0*_delta))
+		follow_camera.look_at(player.global_position+Vector3.UP*1.2,Vector3.UP)
 	if is_instance_valid(player) and spawn_ready:
 		refresh_chunks()
 		if player.position.y < terrain.height(player.position.x,player.position.z)-3.0:
@@ -116,9 +124,9 @@ func _ready():
 	await get_tree().physics_frame
 	car.freeze = false
 	spawn_ready = true
-	camera.reparent(car)
-	camera.position = Vector3(0,4,-8)
-	camera.look_at(car.global_position+Vector3(0,1,0))
+	follow_camera = camera
+	camera.global_position = car.global_position-car.global_transform.basis.z*8.0+Vector3.UP*4.0
+	camera.look_at(car.global_position+Vector3.UP*1.2)
 	
 	var traffic = preload("res://traffic.gd").new()
 	add_child(traffic)
@@ -144,6 +152,9 @@ func _unhandled_input(event):
 
 func build_chunk(records):
 	var walls = ImmediateMesh.new()
+	var windows = SurfaceTool.new()
+	windows.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var window_count = 0
 	var wallmat = StandardMaterial3D.new()
 	wallmat.albedo_color = Color(0.65,0.61,0.55)
 	wallmat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -158,6 +169,19 @@ func build_chunk(records):
 			for v in [a,b,b+u,a,b+u,a+u]:
 				walls.surface_set_normal((b-a).cross(Vector3.UP).normalized())
 				walls.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
+			var length = a.distance_to(b)
+			if length < 2.0: continue
+			var tangent = (b-a).normalized()
+			var normal = tangent.cross(Vector3.UP)
+			for floor_index in range(mini(12,int(h/3.0))):
+				for column in range(mini(20,int(length/2.5))):
+					var center = a+tangent*(column+0.5)*2.5+Vector3.UP*(floor_index*3.0+1.65)+normal*0.035
+					var left = center-tangent*0.55-Vector3.UP*0.65
+					var right = center+tangent*0.55-Vector3.UP*0.65
+					for v in [left,right,right+Vector3.UP*1.3,left,right+Vector3.UP*1.3,left+Vector3.UP*1.3]:
+						windows.set_normal(normal)
+						windows.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
+						window_count += 1
 		var polygon = PackedVector2Array()
 		for i in range(p.size()-1):
 			polygon.append(Vector2(p[i][0],p[i][1]))
@@ -170,6 +194,14 @@ func build_chunk(records):
 	buildings.mesh = walls
 	add_child(buildings)
 	buildings.create_trimesh_collision()
+	if window_count > 0:
+		var facade = MeshInstance3D.new()
+		facade.mesh = windows.commit()
+		var glass = StandardMaterial3D.new()
+		glass.albedo_color = Color(0.16,0.25,0.33)
+		glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+		facade.material_override = glass
+		buildings.add_child(facade)
 	return buildings
 
 func build_road_chunk(records):
