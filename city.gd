@@ -483,6 +483,7 @@ func add_street_details(parent: Node3D, positions: Array[Vector3]):
 		parent.add_child(face)
 		plate.visibility_range_end = 100.0
 		parent.add_child(plate)
+	if add_imported_oaks(parent,trees): return
 	add_detail_instances(parent,trunk,trees,Color(0.28,0.18,0.10),1.25,200.0)
 	add_detail_instances(parent,crown,trees,Color(0.22,0.39,0.15),3.2,90.0)
 	var branch_crown = SphereMesh.new()
@@ -520,3 +521,48 @@ func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], co
 	inst.visibility_range_end = distance
 	inst.visibility_range_end_margin = 15.0
 	parent.add_child(inst)
+
+var oak_parts: Array[Dictionary] = []
+var oak_checked = false
+func collect_oak_parts(node: Node, pose: Transform3D):
+	if node is Node3D:
+		pose = pose * node.transform
+	if node is MeshInstance3D and node.mesh != null:
+		oak_parts.append({"mesh":node.mesh,"pose":pose})
+	for child in node.get_children():
+		collect_oak_parts(child,pose)
+
+func add_imported_oaks(parent: Node3D, points: Array[Vector3]) -> bool:
+	if not oak_checked:
+		oak_checked = true
+		var path = "res://assets/environment/tree_oak.glb"
+		if ResourceLoader.exists(path):
+			var scene = load(path).instantiate()
+			collect_oak_parts(scene,Transform3D.IDENTITY)
+			scene.free()
+	if oak_parts.is_empty(): return false
+	if points.is_empty(): return true
+	var bounds = AABB()
+	var first = true
+	for part in oak_parts:
+		var b: AABB = part.pose * part.mesh.get_aabb()
+		bounds = b if first else bounds.merge(b)
+		first = false
+	var scale_factor = 4.5/maxf(bounds.size.y,0.01)
+	for part in oak_parts:
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = part.mesh
+		mm.instance_count = points.size()
+		for i in range(points.size()):
+			var p = points[i]
+			var angle = float(posmod(floori(p.x*13+p.z*7),360))*PI/180.0
+			var basis = Basis(Vector3.UP,angle).scaled(Vector3.ONE*scale_factor)
+			var offset = Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
+			mm.set_instance_transform(i,Transform3D(basis,p-basis*offset)*part.pose)
+		var inst = MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.visibility_range_end = 180.0
+		inst.visibility_range_end_margin = 15.0
+		parent.add_child(inst)
+	return true
