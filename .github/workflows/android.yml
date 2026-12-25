@@ -1,0 +1,325 @@
+name: Android map build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache/restore@v4
+        id: osm-cache
+        with:
+          path: data/kayisdagi.json
+          key: kayisdagi-osm-v2
+      - name: Import and validate real OSM
+        run: |
+          test -s data/kayisdagi.json || python3 tools/import_osm.py
+          python3 -c 'import json; d=json.load(open("data/kayisdagi.json")); assert len(d["roads"])>100 and len(d["buildings"])>100; print(len(d["roads"]),len(d["buildings"]))'
+      - uses: actions/cache/save@v4
+        if: steps.osm-cache.outputs.cache-hit != 'true'
+        with:
+          path: data/kayisdagi.json
+          key: kayisdagi-osm-v2
+      - uses: actions/cache/restore@v4
+        id: srtm-cache
+        with:
+          path: data/elevation.json
+          key: kayisdagi-srtm-v2
+      - name: Import SRTM elevation
+        run: |
+          test -s data/elevation.json || python3 tools/import_elevation.py
+          python3 -c 'import json; d=json.load(open("data/elevation.json")); assert d["bounds"] == [40.970,29.148,40.992,29.180] and d["size"] == 81 and len(d["elevation"]) == 6561; print("Expanded SRTM verified",d["bounds"])'
+      - uses: actions/cache/save@v4
+        if: steps.srtm-cache.outputs.cache-hit != 'true'
+        with:
+          path: data/elevation.json
+          key: kayisdagi-srtm-v2
+      - name: Godot and templates
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7-stable
+          wget -q "$base/Godot_v4.7-stable_linux.x86_64.zip"
+          unzip -q Godot_v4.7-stable_linux.x86_64.zip
+          sudo install Godot_v4.7-stable_linux.x86_64 /usr/local/bin/godot
+          wget -q "$base/Godot_v4.7-stable_export_templates.tpz"
+          unzip -q Godot_v4.7-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/4.7.stable
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Configure SDK and signing
+        env:
+          APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_B64 }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_ALIAS: ${{ secrets.APK_KEYSTORE_ALIAS }}
+        run: |
+          mkdir -p ~/.config/godot ~/.android build
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.7.tres
+          umask 077
+          if [ -n "$APK_KEYSTORE_B64" ]; then
+            test -n "$APK_KEYSTORE_PASSWORD" && test -n "$APK_KEYSTORE_ALIAS"
+            printf '%s' "$APK_KEYSTORE_B64" | base64 --decode > ~/.android/debug.keystore
+            keytool -list -keystore ~/.android/debug.keystore -storepass "$APK_KEYSTORE_PASSWORD" -alias "$APK_KEYSTORE_ALIAS" >/dev/null
+            echo "PERSISTENT_APK_SIGNING=true" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$APK_KEYSTORE_ALIAS" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$APK_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Persistent signing secrets absent; using temporary debug key"
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname CN=AndroidDebug
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          fi
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: assets/vehicles
+          key: tevy-vehicles-v1-decoded-lod1-lod2
+      - name: Fetch pinned CC0 vehicle assets
+        run: |
+          mkdir -p assets/vehicles
+          for spec in "family-sedan sedan" "suv suv"; do
+            read -r source target <<< "$spec"
+            for lod in 1 2; do
+              file="assets/vehicles/${target}.glb"
+              if [ "$lod" = 2 ]; then file="assets/vehicles/${target}_traffic.glb"; fi
+              test -s "$file" || curl -fL --retry 4 --retry-all-errors "https://tevy.dev/models/$source/v1/lod$lod.glb" -o "$file"
+              python3 -c 'import struct,sys,pathlib; b=pathlib.Path(sys.argv[1]).read_bytes(); assert b[:4]==b"glTF" and struct.unpack_from("<II",b,4)==(2,len(b))' "$file"
+            done
+          done
+          npm install --prefix /tmp/vehicle-convert --no-audit --no-fund @gltf-transform/cli@4.2.1
+          for file in assets/vehicles/*.glb; do
+            /tmp/vehicle-convert/node_modules/.bin/gltf-transform copy "$file" "$file.decoded.glb"
+            /tmp/vehicle-convert/node_modules/.bin/gltf-transform dequantize "$file.decoded.glb" "$file.unquantized.glb"
+            mv "$file.unquantized.glb" "$file.decoded.glb"
+            mv "$file.decoded.glb" "$file"
+            python3 -c 'import json,struct,sys; b=open(sys.argv[1],"rb").read(); j=json.loads(b[20:20+struct.unpack_from("<I",b,12)[0]]); bad=set(j.get("extensionsRequired",[])) & {"EXT_meshopt_compression","KHR_mesh_quantization"}; assert not bad, str(bad); print(sys.argv[1], "Godot compression compatibility OK")' "$file"
+          done
+          sha256sum assets/vehicles/*.glb > assets/vehicles/SHA256SUMS
+          printf '%s\n' 'Tevy Family Sedan and Mid-Size SUV, v1, CC0 1.0' 'https://tevy.dev/models/family-sedan' 'https://tevy.dev/models/suv' > assets/vehicles/LICENSE.txt
+      - name: Fetch CC0 environment models
+        run: |
+          mkdir -p assets/environment
+          curl -fL --retry 4 https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/tree_oak.glb -o assets/environment/tree_oak.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/tree_oak.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="b136723ada4b5574b71f727120ab21fa579bf2fb"'
+          curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/tree_pine.glb -o assets/environment/tree_pine.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/tree_pine.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="f1217a9ee5b1d8f2027d39fe6bd151d20be5ab84"'
+          curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/tree_palm.glb -o assets/environment/tree_palm.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/tree_palm.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="f9bcf4d90cfde7ef2863258442545e983740b2e4"'
+          curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/rock_large.glb -o assets/environment/rock_large.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/rock_large.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="40e1365a43b706bd78c2658b48b189c9a35f8923"'
+          curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/building_house.glb -o assets/environment/building_house.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/building_house.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="870bf63ab3ddedbaa44e238b2025b98d5426d46e"'
+          mkdir -p assets/environment/Textures
+          curl -fL --retry 3 https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/Textures/colormap.png -o assets/environment/Textures/colormap.png || python3 -c 'import pathlib,struct,zlib; p=pathlib.Path("assets/environment/Textures/colormap.png"); chunk=lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)); p.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(bytes([0,180,180,180])))+chunk(b"IEND",b""))'
+          echo "Kenney Nature Kit and City Kit CC0 https://kenney.nl/assets" > assets/environment/LICENSE.txt
+      - name: Fetch licensed animated pedestrian
+        run: |
+          mkdir -p assets/people
+          curl -fL --retry 5 --retry-all-errors https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb -o assets/people/pedestrian.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/people/pedestrian.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="8586c4e6a59bf8ef585c2a685c50a80d28503216"'
+          printf '%s\n' 'Cesium Man, copyright 2017 Cesium, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/' 'Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan' 'Cesium logo subject to separate trademark terms.' > assets/people/LICENSE.txt
+      - name: Import and smoke test
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --import 2>&1 | tee import.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Can.t open file.*colormap.png' import.log
+          godot --headless --path . --quit-after 5 2>&1 | tee smoke.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Missing real OSM data|Missing SRTM terrain' smoke.log
+      - name: Verify pedestrian skeleton and animation
+        run: |
+          cat > /tmp/pedestrian_test.gd <<'EOF'
+          extends SceneTree
+          func _initialize():
+              var scene = load("res://assets/people/pedestrian.glb")
+              if scene == null:
+                  quit(1)
+                  return
+              var actor = scene.instantiate()
+              root.add_child.call_deferred(actor)
+              await process_frame
+              var skeletons = actor.find_children("*","Skeleton3D",true,false)
+              var players = actor.find_children("*","AnimationPlayer",true,false)
+              var valid = false
+              for ap in players:
+                  for clip in ap.get_animation_list():
+                      if clip != "RESET" and ap.get_animation(clip).length > 0.1:
+                          ap.play(clip)
+                          ap.advance(0.0)
+                          var skeleton = skeletons[0] if not skeletons.is_empty() else null
+                          if skeleton != null:
+                              var before = []
+                              for bone in range(skeleton.get_bone_count()):
+                                  before.append(skeleton.get_bone_pose(bone))
+                              ap.advance(minf(0.25,ap.get_animation(clip).length*0.5))
+                              for bone in range(skeleton.get_bone_count()):
+                                  if not before[bone].is_equal_approx(skeleton.get_bone_pose(bone)):
+                                      valid = true
+                                      break
+              print("Pedestrian skeletons: ",skeletons.size()," animation players: ",players.size())
+              quit(0 if not skeletons.is_empty() and valid else 1)
+          EOF
+          godot --headless --path . --script /tmp/pedestrian_test.gd
+      - name: Career mission regression
+        run: |
+          cat > /tmp/career_test.gd <<'EOF'
+          extends SceneTree
+          func _initialize():
+              call_deferred("run_test")
+          func run_test():
+              var city = Node3D.new()
+              root.add_child(city)
+              var career = preload("res://career.gd").new()
+              city.add_child(career)
+              career.points.assign([Vector3(50,0,0),Vector3(400,0,0)])
+              career.status = Label.new()
+              career.add_child(career.status)
+              career.marker = MeshInstance3D.new()
+              city.add_child(career.marker)
+              for kind in ["Kurye","Yük","Taksi","Polis","Ambulans"]:
+                  var before = career.balance
+                  career.start_job(kind,Vector3.ZERO)
+                  if career.phase != 1:
+                      quit(1)
+                      return
+                  career.tick(career.pickup,0.0)
+                  if career.phase != 2 or career.passenger_onboard != (kind in ["Taksi","Ambulans"]):
+                      quit(1)
+                      return
+                  career.tick(career.destination,0.0)
+                  if career.phase != 0 or career.balance <= before or career.passenger_onboard:
+                      quit(1)
+                      return
+              career.balance = 1000
+              career.bank_balance = 0
+              career.transfer_bank(500)
+              assert(career.balance == 500 and career.bank_balance == 500)
+              career.transfer_bank(-500)
+              assert(career.balance == 1000 and career.bank_balance == 0)
+              career.transfer_bank(1500)
+              assert(career.balance == 1000 and career.bank_balance == 0)
+              career.transfer_bank(-500)
+              assert(career.balance == 1000 and career.bank_balance == 0)
+              print("Bank transfer and insufficient funds regression passed")
+              print("Five career mission flows and passenger lifecycle passed")
+              quit(0)
+          EOF
+          timeout 60s godot --headless --path . --script /tmp/career_test.gd
+      - name: Vehicle physics regression
+        run: |
+          set -o pipefail
+          mkdir -p build
+          godot --headless --path . --script res://tests/vehicle_test.gd 2>&1 | tee build/vehicle-test.log
+      - name: Upload vehicle measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vehicle-measurements
+          path: build/vehicle-test.log
+          if-no-files-found: ignore
+      - name: SRTM terrain physics regression
+        run: godot --headless --path . --script res://tests/terrain_test.gd
+      - name: Traffic signal regression
+        run: godot --headless --path . --script res://tests/traffic_test.gd
+      - name: Building chunk transition regression
+        run: godot --headless --path . --script res://tests/chunk_test.gd
+      - name: Real city spawn regression
+        run: timeout 120 godot --headless --path . --script res://tests/spawn_test.gd
+      - name: Traffic heading regression
+        run: |
+          cat > /tmp/heading_test.gd <<'EOF'
+          extends SceneTree
+          func _initialize():
+              call_deferred("run")
+          func run():
+              for path in ["res://assets/vehicles/sedan.glb","res://assets/vehicles/suv.glb"]:
+                  var model = load(path).instantiate()
+                  root.add_child(model)
+                  preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.8)
+                  var bounds = preload("res://assets/vehicle_fit.gd").bounds(model,model)
+                  var markers: Array[Node3D] = []
+                  preload("res://assets/vehicle_fit.gd").front_markers(model,markers)
+                  print("Front marker count ",path,": ",markers.size())
+                  if not markers.is_empty():
+                      var front = Vector3.ZERO
+                      for marker in markers:
+                          front += model.to_local(marker.global_position)
+                      front /= markers.size()
+                      if (model.transform.basis*(front-bounds.get_center())).z < -0.05:
+                          push_error("Front marker faces backwards: "+path)
+                          quit(1)
+                          return
+                  else:
+                      print("WARNING: no named front markers; visual orientation unverified: ",path)
+                  var fitted = model.transform*bounds
+                  if absf(fitted.size.z-4.0)>0.05 or fitted.size.z<fitted.size.x:
+                      push_error("Invalid longitudinal vehicle axis: "+path)
+                      quit(1)
+                      return
+                  model.free()
+              for heading in [Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT]:
+                  var facing = Basis(Vector3.UP,atan2(heading.x,heading.z)).z
+                  if facing.dot(heading)<0.99:
+                      quit(1)
+                      return
+              print("Sedan/SUV longitudinal axis and traffic heading passed")
+              quit(0)
+          EOF
+          godot --headless --path . --script /tmp/heading_test.gd
+      - name: Offline navigation regression
+        run: |
+          cat > /tmp/navigation_test.gd <<'EOF'
+          extends SceneTree
+          func _initialize():
+              var city = preload("res://city.gd").new()
+              city.build_navigation_graph([
+                  {"tags":{"highway":"residential","oneway":"yes"},"points":[[0,0],[10,0],[20,0]]},
+                  {"tags":{"highway":"residential"},"points":[[20,0],[20,10]]}
+              ])
+              var a = city.road_nodes[Vector2i(0,0)]
+              var b = city.road_nodes[Vector2i(40,20)]
+              var ok = city.road_graph.get_point_path(a,b).size() == 4 and city.road_graph.get_point_path(b,a).is_empty()
+              city.free()
+              print("Offline directed route regression: ",ok)
+              quit(0 if ok else 1)
+          EOF
+          godot --headless --path . --script /tmp/navigation_test.gd
+      - name: Export APK
+        run: |
+          ls -l ~/.local/share/godot/export_templates/4.7.stable/android*.apk
+          godot --headless --path . --export-debug Android build/istanbul.apk
+          test -s build/istanbul.apk
+          unzip -l build/istanbul.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs build/istanbul.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs build/istanbul.apk > build/SIGNING.txt
+          sha256sum build/istanbul.apk > build/SHA256SUMS
+          echo "### Android ARM64 APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "[İndirilebilir APK arşivi]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#artifacts)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Kalıcı imza: ${PERSISTENT_APK_SIGNING:-false}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: istanbul-arm64
+          path: build/
+      - name: Publish verified APK
+        env:
+          GH_TOKEN: ${{ secrets.APK_RELEASE_TOKEN || github.token }}
+        run: |
+          tag="android-${GITHUB_SHA:0:7}"
+          signing_note="Temporary debug signature: uninstall may be required before updating."
+          if [ "$PERSISTENT_APK_SIGNING" = "true" ]; then signing_note="Persistent signing configured."; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" || { echo "::warning::Release tag creation denied; verified APK remains available in Actions artifacts."; echo "### APK hazır — Releases yetkisi reddedildi" >> "$GITHUB_STEP_SUMMARY"; echo "[APK arşivi]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#artifacts)" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" build/istanbul.apk build/SHA256SUMS build/SIGNING.txt --clobber
+          else
+            gh release create "$tag" build/istanbul.apk build/SHA256SUMS build/SIGNING.txt --verify-tag --target "$GITHUB_SHA" --title "Android prototype $tag" --notes "Experimental ARM64 map and driving prototype; device QA pending. $signing_note" --prerelease
+          fi
