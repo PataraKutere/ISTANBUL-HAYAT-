@@ -9,6 +9,9 @@ var follow_camera: Camera3D
 var spawn_position: Vector3
 var spawn_ready = false
 var career: Node
+var walker: CharacterBody3D
+var on_foot = false
+var exit_button: Button
 var last_chunk = Vector2i(99999,99999)
 var shared_plaster: NoiseTexture2D
 var shared_asphalt: NoiseTexture2D
@@ -19,14 +22,15 @@ var pedestrian_update_accumulator = 0.0
 func _process(_delta):
 	update_pedestrians(_delta)
 	if is_instance_valid(career) and is_instance_valid(player):
-		career.tick(player.global_position,player.linear_velocity.length())
+		career.tick(walker.global_position if on_foot else player.global_position,walker.velocity.length() if on_foot else player.linear_velocity.length())
 	if is_instance_valid(follow_camera) and is_instance_valid(player):
-		var forward = player.global_transform.basis.z
+		var subject = walker if on_foot else player
+		var forward = subject.global_transform.basis.z
 		forward.y = 0.0
 		forward = forward.normalized()
-		var target = player.global_position - forward*8.0 + Vector3.UP*4.0
+		var target = subject.global_position - forward*(4.0 if on_foot else 8.0) + Vector3.UP*(2.5 if on_foot else 4.0)
 		follow_camera.global_position = follow_camera.global_position.lerp(target,1.0-exp(-7.0*_delta))
-		follow_camera.look_at(player.global_position+Vector3.UP*1.2,Vector3.UP)
+		follow_camera.look_at(subject.global_position+Vector3.UP*1.2,Vector3.UP)
 		follow_camera.rotation.z = 0.0
 	if is_instance_valid(player) and spawn_ready:
 		refresh_chunks()
@@ -149,6 +153,13 @@ func _ready():
 	career = preload("res://career.gd").new()
 	add_child(career)
 	career.setup(data.roads,terrain,self)
+	var layer = CanvasLayer.new()
+	add_child(layer)
+	exit_button = Button.new()
+	exit_button.text = "Araçtan in"
+	exit_button.position = Vector2(24,156)
+	layer.add_child(exit_button)
+	exit_button.pressed.connect(toggle_vehicle)
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
 	add_child(label)
@@ -688,3 +699,29 @@ func update_pedestrians(delta):
 			actor.position = p
 			var direction = b-a if fposmod(phase,2.0)<1.0 else a-b
 			actor.rotation.y = atan2(direction.x,direction.z)
+
+func toggle_vehicle():
+	if not on_foot:
+		if player.linear_velocity.length()>1.0: return
+		var side = player.global_position+player.global_transform.basis.x*2.2
+		side.y = terrain.height(side.x,side.z)+0.4
+		walker = preload("res://walker.gd").new()
+		add_child(walker)
+		walker.global_position = side
+		walker.rotation.y = player.rotation.y
+		player.freeze = true
+		player.held.clear()
+		player.set_physics_process(false)
+		for child in player.get_children():
+			if child is CanvasLayer: child.visible = false
+		on_foot = true
+		exit_button.text = "Araca bin"
+	else:
+		if walker.global_position.distance_to(player.global_position)>3.5: return
+		on_foot = false
+		walker.queue_free()
+		player.freeze = false
+		player.set_physics_process(true)
+		for child in player.get_children():
+			if child is CanvasLayer: child.visible = true
+		exit_button.text = "Araçtan in"
