@@ -75,6 +75,8 @@ jobs:
         run: godot --headless --path . --script res://tests/traffic_test.gd
       - name: Building chunk transition regression
         run: godot --headless --path . --script res://tests/chunk_test.gd
+      - name: Real city spawn regression
+        run: timeout 120 godot --headless --path . --script res://tests/spawn_test.gd
       - name: Export APK
         run: |
           ls -l ~/.local/share/godot/export_templates/4.7.stable/android*.apk
