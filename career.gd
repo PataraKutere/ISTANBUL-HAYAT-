@@ -249,6 +249,10 @@ func tick(position: Vector3, speed: float):
 				var end_position: Vector3 = city_ref.player.to_global(Vector3(0,0.8,-1.2)) if phase == 1 else target+Vector3(2.5,0.4,0)
 				var progress = clampf(service_dwell/required,0.0,1.0)
 				mission_prop.global_position = service_prop_start.lerp(end_position,smoothstep(0.0,1.0,progress))+Vector3.UP*sin(progress*PI)*0.65
+			if is_instance_valid(mission_prop) and kind in ["Ambulans","Polis"] and phase == 1:
+				for ap in mission_prop.find_children("*","AnimationPlayer",true,false):
+					if not ap.assigned_animation.is_empty():
+						ap.seek(fmod(service_dwell, maxf(0.1,ap.current_animation_length)),true)
 			service_dwell += dt
 			if service_dwell < required:
 				update_status(distance)
@@ -370,7 +374,7 @@ func near_station(position: Vector3) -> bool:
 func spawn_mission_prop():
 	if not is_instance_valid(city_ref): return
 	if is_instance_valid(mission_prop): mission_prop.queue_free()
-	if kind in ["Taksi","Ambulans","Minibüs","Otobüs"] and ResourceLoader.exists("res://assets/people/pedestrian.glb"):
+	if kind in ["Taksi","Ambulans","Minibüs","Otobüs","Polis"] and ResourceLoader.exists("res://assets/people/pedestrian.glb"):
 		mission_prop = load("res://assets/people/pedestrian.glb").instantiate()
 	else:
 		var box = MeshInstance3D.new()
@@ -383,6 +387,13 @@ func spawn_mission_prop():
 		mission_prop = box
 	city_ref.add_child(mission_prop)
 	mission_prop.position = pickup+Vector3(2.5,0.4,0)
+	if kind in ["Ambulans","Polis"]:
+		for ap in mission_prop.find_children("*","AnimationPlayer",true,false):
+			for clip in ap.get_animation_list():
+				if clip != "RESET":
+					ap.play(clip)
+					ap.pause()
+					break
 
 func cancel_job():
 	service_animating = false
