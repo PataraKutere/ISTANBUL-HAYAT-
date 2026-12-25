@@ -32,7 +32,7 @@ func _ready():
 			wheel.add_child(visual)
 	var layer = CanvasLayer.new()
 	add_child(layer)
-	for spec in [["Sol",Vector2(30,560)],["Sağ",Vector2(160,560)],["Gaz",Vector2(1120,460)],["Fren",Vector2(1120,570)]]:
+	for spec in [["Sol",Vector2(85,620)],["Sağ",Vector2(220,620)],["Gaz",Vector2(1190,490)],["Fren",Vector2(1190,620)]]:
 		var button = TouchScreenButton.new()
 		var rect = RectangleShape2D.new()
 		rect.size = Vector2(110,85)
@@ -40,6 +40,7 @@ func _ready():
 		button.position = spec[1]
 		var label = Label.new()
 		label.text = spec[0]
+		label.add_theme_font_size_override("font_size",28)
 		label.position = Vector2(-35,-15)
 		button.add_child(label)
 		layer.add_child(button)
@@ -51,6 +52,6 @@ func _physics_process(delta):
 	var stop = Input.is_physical_key_pressed(KEY_S) or held.get("Fren",false)
 	var left = Input.is_physical_key_pressed(KEY_A) or held.get("Sol",false)
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
-	engine_force = 45.0 if gas and not stop else 0.0
+	engine_force = 110.0 if gas and not stop and linear_velocity.length() < 28.0 else 0.0
 	brake = 30.0 if stop else 0.0
-	steering = move_toward(steering,(float(left)-float(right))*0.4,delta*2)
+	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.45,0.12,clampf(linear_velocity.length()/25.0,0.0,1.0)),delta*2)
