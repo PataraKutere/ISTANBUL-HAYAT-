@@ -1,5 +1,8 @@
 extends Node
 var balance: int = 0
+var bank_balance: int = 0
+var bank_label: Label
+var mission_buttons: Array[Button] = []
 var completed: int = 0
 var experience: int = 0
 var career_counts: Dictionary = {}
@@ -53,6 +56,7 @@ func setup(roads, terrain, city):
 	var save = ConfigFile.new()
 	if save.load("user://career.cfg") == OK:
 		balance = maxi(0,int(save.get_value("career","balance",0)))
+		bank_balance = maxi(0,int(save.get_value("career","bank",0)))
 		completed = maxi(0,int(save.get_value("career","completed",0)))
 		experience = maxi(0,int(save.get_value("career","experience",completed*25)))
 		career_counts = save.get_value("career","counts",{})
@@ -86,6 +90,8 @@ func setup(roads, terrain, city):
 	panel.add_child(status)
 	var row = GridContainer.new()
 	row.columns = 4
+	row.visible = false
+	toggle.pressed.connect(func(): row.visible = not row.visible)
 	panel.add_child(row)
 	var shop = HBoxContainer.new()
 	panel.add_child(shop)
@@ -127,6 +133,7 @@ func setup(roads, terrain, city):
 		button.pressed.connect(func():
 			if city.inside_property: return
 			start_job(title,city.walker.global_position if city.on_foot else city.player.global_position)
+			if phase != 0: row.visible = false
 		)
 	var cancel = Button.new()
 	cancel.text = "Görevi iptal et"
@@ -258,6 +265,10 @@ func tick(position: Vector3, speed: float):
 		stop_dwell = 0.0
 	update_status(distance)
 func update_status(distance: float = 0.0):
+	if is_instance_valid(bank_label): bank_label.text = "Banka: %d TL" % bank_balance
+	for button in mission_buttons:
+		button.disabled = phase != 0
+		button.text = button.text.split(" | ")[0]+" | Sv.%d" % (1+floori(float(career_counts.get(button.text.split(" | ")[0],0))/5.0))
 	status.text = "Bakiye: %d TL | Görev: %d | Seviye: %d | XP: %d/100" % [balance,completed,1+floori(experience/100.0),experience%100]
 	status.text += " | Yakıt: %d%%" % roundi(fuel)
 	if passenger_onboard: status.text += " | Yolcu araçta"
@@ -276,6 +287,7 @@ func persist_economy():
 	var save = ConfigFile.new()
 	save.load("user://career.cfg")
 	save.set_value("career","balance",balance)
+	save.set_value("career","bank",bank_balance)
 	save.set_value("career","fuel",fuel)
 	save.set_value("career","home",owned_home)
 	save.set_value("career","garage",owned_garage)
@@ -329,5 +341,13 @@ func cancel_job():
 	passenger_onboard = false
 	marker.visible = false
 	if is_instance_valid(mission_prop): mission_prop.queue_free()
+	persist_economy()
+	update_status()
+
+func transfer_bank(amount: int):
+	if amount > 0 and balance < amount: return
+	if amount < 0 and bank_balance < -amount: return
+	balance -= amount
+	bank_balance += amount
 	persist_economy()
 	update_status()
