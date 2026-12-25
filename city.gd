@@ -168,6 +168,13 @@ func _ready():
 	player = car
 	spawn_position = car.position + Vector3.UP * 0.8
 	car.position = spawn_position
+	var parking = ConfigFile.new()
+	if parking.load("user://career.cfg") == OK:
+		var saved: Vector3 = parking.get_value("parking","position",spawn_position)
+		var key = Vector2i(floori(saved.x/128.0),floori(saved.z/128.0))
+		if saved.is_finite() and road_chunks.has(key) and absf(saved.y-terrain.height(saved.x,saved.z))<4.0:
+			car.position = Vector3(saved.x,terrain.height(saved.x,saved.z)+1.2,saved.z)
+			car.rotation.y = float(parking.get_value("parking","heading",car.rotation.y))
 	refresh_chunks()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
