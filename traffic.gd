@@ -10,8 +10,16 @@ func setup(roads):
 		var points = PackedVector3Array()
 		for p in road.points:
 			points.append(Vector3(p[0],0.8,p[1]))
-		var car = MeshInstance3D.new()
-		car.mesh = mesh
+		var car = AnimatableBody3D.new()
+		var visual = MeshInstance3D.new()
+		visual.mesh = mesh
+		car.add_child(visual)
+		var collision = CollisionShape3D.new()
+		var shape = BoxShape3D.new()
+		shape.size = mesh.size
+		collision.shape = shape
+		car.add_child(collision)
+		car.sync_to_physics = false
 		add_child(car)
 		car.position = points[0]
 		agents.append({"node":car,"points":points,"target":1,"direction":1})
@@ -26,4 +34,7 @@ func _physics_process(delta):
 			a.target += a.direction
 		else:
 			car.look_at(target,Vector3.UP)
-			car.position = car.position.move_toward(target,7.0*delta)
+			var query = PhysicsRayQueryParameters3D.create(car.global_position,car.global_position+offset.normalized()*5.0)
+			query.exclude = [car.get_rid()]
+			if car.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+				car.position = car.position.move_toward(target,7.0*delta)
