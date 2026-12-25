@@ -26,6 +26,8 @@ var weather_clock = 0.0
 var rain_amount = 0.0
 var weather_target = 0.0
 var weather_label: Label
+var property_controls: Array[Button] = []
+var property_menu_open = false
 var ambience: AudioStreamPlayer
 var walker: CharacterBody3D
 var on_foot = false
@@ -290,6 +292,21 @@ func _ready():
 	switch_button.position = Vector2(24,332)
 	layer.add_child(switch_button)
 	switch_button.pressed.connect(switch_owned_vehicle)
+	property_controls.assign([home_button,garage_button,gallery_button,buy_button,park_button,switch_button])
+	for control in property_controls: control.hide()
+	var property_menu = Button.new()
+	property_menu.text = "Mülkiyet"
+	property_menu.position = Vector2(24,244)
+	layer.add_child(property_menu)
+	home_button.position.y = 288
+	garage_button.position.y = 332
+	switch_button.position.y = 376
+	park_button.position.y = 420
+	gallery_button.position.y = 464
+	property_menu.pressed.connect(func():
+		property_menu_open = not property_menu_open
+		for control in property_controls: control.visible = property_menu_open
+	)
 	apply_vehicle_selection()
 	for control in layer.get_children():
 		if control is Button:
@@ -302,6 +319,16 @@ func _ready():
 	camera_button.pressed.connect(func():
 		camera_zoom = 1.5 if camera_zoom == 1.0 else (0.65 if camera_zoom == 1.5 else 1.0)
 		camera_button.text = "Kamera: "+("Uzak" if camera_zoom == 1.5 else ("Yakın" if camera_zoom == 0.65 else "Normal"))
+	)
+	var menu_button = Button.new()
+	menu_button.text = "Duraklat"
+	menu_button.theme = hud_theme
+	menu_button.position = Vector2(24,112)
+	menu_button.process_mode = Node.PROCESS_MODE_ALWAYS
+	layer.add_child(menu_button)
+	menu_button.pressed.connect(func():
+		get_tree().paused = not get_tree().paused
+		menu_button.text = "Devam et" if get_tree().paused else "Duraklat"
 	)
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
