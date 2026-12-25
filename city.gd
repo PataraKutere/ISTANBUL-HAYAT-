@@ -11,7 +11,11 @@ var spawn_ready = false
 var last_chunk = Vector2i(99999,99999)
 var shared_plaster: NoiseTexture2D
 var shared_asphalt: NoiseTexture2D
+var pedestrians: MultiMeshInstance3D
+var pedestrian_routes: Array = []
+var pedestrian_clock = 0.0
 func _process(_delta):
+	update_pedestrians(_delta)
 	if is_instance_valid(follow_camera) and is_instance_valid(player):
 		var forward = player.global_transform.basis.z
 		forward.y = 0.0
@@ -137,6 +141,7 @@ func _ready():
 	var traffic = preload("res://traffic.gd").new()
 	add_child(traffic)
 	traffic.setup(data.roads,terrain)
+	setup_pedestrians(data.roads)
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
 	add_child(label)
@@ -568,3 +573,42 @@ func add_imported_oaks(parent: Node3D, points: Array[Vector3]) -> bool:
 		inst.visibility_range_end_margin = 15.0
 		parent.add_child(inst)
 	return true
+
+func setup_pedestrians(roads):
+	for road in roads:
+		if road.tags.get("highway","") not in ["residential","footway","pedestrian"]: continue
+		for i in range(road.points.size()-1):
+			var a = Vector3(road.points[i][0],0,road.points[i][1])
+			var b = Vector3(road.points[i+1][0],0,road.points[i+1][1])
+			if a.distance_to(b)<12.0: continue
+			var offset = (b-a).normalized().cross(Vector3.UP)*3.8 if road.tags.get("highway","") == "residential" else Vector3.ZERO
+			pedestrian_routes.append([a+offset,b+offset])
+	if pedestrian_routes.is_empty(): return
+	var mesh = CapsuleMesh.new()
+	mesh.radius = 0.24
+	mesh.height = 1.65
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = mini(48,pedestrian_routes.size())
+	pedestrians = MultiMeshInstance3D.new()
+	pedestrians.multimesh = mm
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.22,0.31,0.43)
+	pedestrians.material_override = mat
+	add_child(pedestrians)
+
+func update_pedestrians(delta):
+	if not is_instance_valid(pedestrians) or not is_instance_valid(player): return
+	pedestrian_clock += delta
+	for i in range(pedestrians.multimesh.instance_count):
+		var route = pedestrian_routes[(i*17)%pedestrian_routes.size()]
+		var a: Vector3 = route[0]
+		var b: Vector3 = route[1]
+		var t = pingpong((pedestrian_clock*1.35+i*3.0)/a.distance_to(b),1.0)
+		var p = a.lerp(b,t)
+		p.y = terrain.height(p.x,p.z)+0.825
+		var basis = Basis.IDENTITY if p.distance_to(player.position)<120.0 else Basis.IDENTITY.scaled(Vector3.ZERO)
+		pedestrians.multimesh.set_instance_transform(i,Transform3D(basis,p))
