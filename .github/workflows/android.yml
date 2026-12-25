@@ -29,6 +29,12 @@ jobs:
         with:
           path: data/kayisdagi.json
           key: kayisdagi-osm-v1
+      - uses: actions/cache@v4
+        with:
+          path: data/elevation.json
+          key: kayisdagi-srtm-v1
+      - name: Import SRTM elevation
+        run: test -s data/elevation.json || python3 tools/import_elevation.py
       - name: Godot and templates
         run: |
           base=https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable
@@ -64,6 +70,7 @@ jobs:
           godot --verbose --headless --path . --export-debug Android build/istanbul.apk
           test -s build/istanbul.apk
           unzip -l build/istanbul.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs build/istanbul.apk
           sha256sum build/istanbul.apk > build/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
