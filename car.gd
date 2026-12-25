@@ -68,8 +68,10 @@ func _ready():
 			wheel.position = Vector3(x,0.25,z)
 			wheel.wheel_radius = 0.35
 			wheel.wheel_rest_length = 0.25
-			wheel.suspension_travel = 0.25
-			wheel.suspension_stiffness = 30.0
+			wheel.suspension_travel = 0.20
+			wheel.suspension_stiffness = 36.0
+			wheel.damping_compression = 0.85
+			wheel.damping_relaxation = 0.95
 			wheel.suspension_max_force = 6000.0
 			wheel.wheel_friction_slip = 3.0
 			wheel.use_as_traction = true
