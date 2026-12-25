@@ -360,6 +360,7 @@ func build_road_chunk(records):
 		steel.albedo_color = Color(0.35,0.38,0.4)
 		poles.material_override = steel
 		parent.add_child(poles)
+		add_street_details(parent,positions)
 	var sidewalk = ImmediateMesh.new()
 	var sidewalk_vertices = 0
 	var pavement = StandardMaterial3D.new()
@@ -389,3 +390,44 @@ func build_road_chunk(records):
 		pavement_instance.mesh = sidewalk
 		parent.add_child(pavement_instance)
 	return parent
+
+func add_street_details(parent: Node3D, positions: Array[Vector3]):
+	var head = BoxMesh.new()
+	head.size = Vector3(0.35,0.15,0.65)
+	var crown = SphereMesh.new()
+	crown.radius = 1.4
+	crown.height = 3.0
+	crown.radial_segments = 8
+	crown.rings = 4
+	var trunk = CylinderMesh.new()
+	trunk.top_radius = 0.12
+	trunk.bottom_radius = 0.19
+	trunk.height = 2.5
+	var trees: Array[Vector3] = []
+	var heads: Array[Vector3] = []
+	for p in positions:
+		heads.append(p+Vector3.UP*2.75)
+		if posmod(floori(p.x+p.z),4) == 0:
+			var t = p+Vector3(2.0,0,2.0)
+			t.y = terrain.height(t.x,t.z)
+			trees.append(t)
+	add_detail_instances(parent,head,heads,Color(0.75,0.76,0.69),0.0,180.0)
+	add_detail_instances(parent,trunk,trees,Color(0.28,0.18,0.10),1.25,140.0)
+	add_detail_instances(parent,crown,trees,Color(0.22,0.39,0.15),3.2,200.0)
+
+func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], color: Color, y: float, distance: float):
+	if points.is_empty(): return
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = points.size()
+	for i in range(points.size()):
+		mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,points[i]+Vector3.UP*y))
+	var inst = MultiMeshInstance3D.new()
+	inst.multimesh = mm
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	inst.material_override = mat
+	inst.visibility_range_end = distance
+	inst.visibility_range_end_margin = 15.0
+	parent.add_child(inst)
