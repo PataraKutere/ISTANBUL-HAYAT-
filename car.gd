@@ -20,6 +20,11 @@ func _ready():
 			var wheel = VehicleWheel3D.new()
 			wheel.position = Vector3(x,0.25,z)
 			wheel.wheel_radius = 0.35
+			wheel.wheel_rest_length = 0.25
+			wheel.suspension_travel = 0.25
+			wheel.suspension_stiffness = 30.0
+			wheel.suspension_max_force = 6000.0
+			wheel.wheel_friction_slip = 3.0
 			wheel.use_as_traction = z < 0
 			wheel.use_as_steering = z > 0
 			add_child(wheel)
@@ -59,8 +64,8 @@ func _physics_process(delta):
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
 	var speed = linear_velocity.length()
 	speed_label.text = "%d km/sa" % roundi(speed*3.6)
-	engine_force = 110.0 if gas and not stop and speed < 28.0 else 0.0
+	engine_force = 650.0 if gas and not stop and speed < 28.0 else 0.0
 	if stop and not gas and speed < 0.7:
-		engine_force = -45.0
-	brake = 30.0 if stop and engine_force >= 0.0 else 0.0
+		engine_force = -250.0
+	brake = 100.0 if stop and engine_force >= 0.0 else 0.0
 	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.45,0.12,clampf(linear_velocity.length()/25.0,0.0,1.0)),delta*2)
