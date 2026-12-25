@@ -243,6 +243,33 @@ func build_road_chunk(records):
 			for v in [center,center+Vector3(cos(a),0,sin(a))*radius,center+Vector3(cos(b),0,sin(b))*radius]:
 				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 	mesh.surface_end()
+	var marking = StandardMaterial3D.new()
+	marking.albedo_color = Color(0.85,0.85,0.78)
+	marking.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var lines = SurfaceTool.new()
+	lines.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var line_count = 0
+	for road in records:
+		if road.tags.get("highway","") not in ["primary","secondary","tertiary","residential"]: continue
+		if road.tags.get("oneway","") == "yes": continue
+		var a = Vector3(road.points[0][0],0.19,road.points[0][1])
+		var b = Vector3(road.points[1][0],0.19,road.points[1][1])
+		var length = a.distance_to(b)
+		if length < 1.0: continue
+		var tangent = (b-a).normalized()
+		var side = tangent.cross(Vector3.UP)*0.065
+		for i in range(ceili(length/6.0)):
+			var p = a+tangent*i*6.0
+			var q = a+tangent*minf(length,i*6.0+2.5)
+			for v in [p-side,q-side,q+side,p-side,q+side,p+side]:
+				lines.set_normal(Vector3.UP)
+				lines.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
+				line_count += 1
+	if line_count > 0:
+		var stripes = MeshInstance3D.new()
+		stripes.mesh = lines.commit()
+		stripes.material_override = marking
+		parent.add_child(stripes)
 	var instance = MeshInstance3D.new()
 	instance.mesh = mesh
 	parent.add_child(instance)
