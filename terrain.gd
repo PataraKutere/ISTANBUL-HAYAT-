@@ -36,20 +36,18 @@ func stream_around(x:float,z:float):
 		if absi(old.x-key.x)>3 or absi(old.y-key.y)>3:
 			patches[old].queue_free()
 			patches.erase(old)
+	var bounds = {}
 	for j in range(n-1):
 		for i in range(n-1):
 			var px = ((i+0.5)/(n-1)*0.02-0.01)*X
 			var pz = (0.007-(j+0.5)/(n-1)*0.014)*Z
 			var k = Vector2i(floori(px/128.0),floori(pz/128.0))
-			if absi(k.x-key.x)>2 or absi(k.y-key.y)>2: continue
-			if not patches.has(k):
-				var group = Node3D.new()
-				add_child(group)
-				patches[k] = group
-			elif patches[k].has_meta(str(i)+":"+str(j)): continue
-			var instance = build_patch(i,j,i+1,j+1)
-			instance.reparent(patches[k])
-			patches[k].set_meta(str(i)+":"+str(j),true)
+			if absi(k.x-key.x)>2 or absi(k.y-key.y)>2 or patches.has(k): continue
+			var cell = Rect2i(i,j,1,1)
+			bounds[k] = bounds[k].merge(cell) if bounds.has(k) else cell
+	for k in bounds:
+		var rect: Rect2i = bounds[k]
+		patches[k] = build_patch(rect.position.x,rect.position.y,rect.end.x,rect.end.y)
 func build_patch(i0:int,j0:int,i1:int,j1:int):
 	var m = SurfaceTool.new()
 	m.begin(Mesh.PRIMITIVE_TRIANGLES)
