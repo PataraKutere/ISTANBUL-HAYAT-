@@ -35,14 +35,27 @@ func setup(roads, terrain = null):
 			for axis in [0,1]:
 				var lamp = MeshInstance3D.new()
 				var housing = BoxMesh.new()
-				housing.size = Vector3(0.3,0.45,0.3)
+				housing.size = Vector3(0.30,0.82,0.22)
 				lamp.mesh = housing
 				lamp.position = Vector3(0.22*axis,3.1,0.22*(1-axis))
 				var mat = StandardMaterial3D.new()
-				mat.emission_enabled = true
+				mat.albedo_color = Color(0.045,0.045,0.05)
 				lamp.material_override = mat
 				pole.add_child(lamp)
-				signal_visuals.append({"material":mat,"axis":axis})
+				lamp.rotation.y = axis*PI/2
+				for index in range(3):
+					var lens = MeshInstance3D.new()
+					var disc = SphereMesh.new()
+					disc.radius = 0.095
+					disc.height = 0.19
+					lens.mesh = disc
+					lens.scale.z = 0.35
+					lens.position = Vector3(0,0.25-index*0.25,0.12)
+					var lens_mat = StandardMaterial3D.new()
+					lens_mat.emission_enabled = true
+					lens.material_override = lens_mat
+					lamp.add_child(lens)
+					signal_visuals.append({"material":lens_mat,"axis":axis,"index":index})
 	var mesh = BoxMesh.new()
 	mesh.size = Vector3(1.7,1.4,3.8)
 	for road in roads:
@@ -67,9 +80,12 @@ func setup(roads, terrain = null):
 func _physics_process(delta):
 	elapsed += delta
 	for lamp in signal_visuals:
-		var color = Color.GREEN if signal_green(lamp.axis,elapsed) else Color.RED
-		lamp.material.albedo_color = color
-		lamp.material.emission = color
+		var phase = fmod(elapsed,24.0)
+		var amber = (phase >= 10.0 and phase < 12.0) if lamp.axis == 0 else (phase >= 22.0)
+		var active = 1 if amber else (2 if signal_green(lamp.axis,elapsed) else 0)
+		var color = [Color.RED,Color(1.0,0.65,0.02),Color.GREEN][lamp.index]
+		lamp.material.albedo_color = color if lamp.index == active else color*0.12
+		lamp.material.emission = color if lamp.index == active else Color.BLACK
 	for a in agents:
 		var car = a.node
 		var target = a.points[a.target]
