@@ -16,7 +16,14 @@ func height(x:float,z:float)->float:
 	var v = clampf((0.007-z/Z)/0.014,0,1)*(n-1)
 	var i = mini(int(u),n-2)
 	var j = mini(int(v),n-2)
-	return lerpf(lerpf(float(grid[j*n+i]),float(grid[j*n+i+1]),u-i),lerpf(float(grid[(j+1)*n+i]),float(grid[(j+1)*n+i+1]),u-i),v-j)
+	var a = float(grid[j*n+i])
+	var b = float(grid[j*n+i+1])
+	var c = float(grid[(j+1)*n+i+1])
+	var d = float(grid[(j+1)*n+i])
+	var fx = u-i
+	var fy = v-j
+	if fx >= fy: return a+(b-a)*fx+(c-b)*fy
+	return a+(d-a)*fy+(c-d)*fx
 func build():
 	var m = SurfaceTool.new()
 	m.begin(Mesh.PRIMITIVE_TRIANGLES)
