@@ -29,6 +29,9 @@ func _process(_delta):
 		daylight.rotation_degrees.x = -sun_height*75.0
 		daylight.light_energy = maxf(0.0,sun_height)*1.15
 		daylight.shadow_enabled = sun_height>0.12
+		if is_instance_valid(player):
+			for lamp in get_tree().get_nodes_in_group("street_lights"):
+				lamp.visible = sun_height<0.15 and lamp.global_position.distance_to(player.global_position)<45.0
 	if is_instance_valid(career) and is_instance_valid(player):
 		career.tick(walker.global_position if on_foot else player.global_position,0.0 if on_foot else player.linear_velocity.length())
 		player.fuel_available = career.fuel > 0.0
@@ -486,6 +489,16 @@ func add_street_details(parent: Node3D, positions: Array[Vector3]):
 	var heads: Array[Vector3] = []
 	for p in positions:
 		heads.append(p+Vector3.UP*2.75)
+		if posmod(floori(p.x+p.z),3)==0:
+			var lamp = OmniLight3D.new()
+			lamp.position = p+Vector3.UP*2.5
+			lamp.light_color = Color(1.0,0.83,0.58)
+			lamp.light_energy = 1.4
+			lamp.omni_range = 13.0
+			lamp.shadow_enabled = false
+			lamp.visible = false
+			parent.add_child(lamp)
+			lamp.add_to_group("street_lights")
 		if posmod(floori(p.x+p.z),4) == 0:
 			var t = p+Vector3(2.0,0,2.0)
 			t.y = terrain.height(t.x,t.z)
