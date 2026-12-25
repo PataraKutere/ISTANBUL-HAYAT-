@@ -22,7 +22,7 @@ func build():
 	m.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in range(n-1):
 		for i in range(n-1):
-			for p in [Vector2(i,j),Vector2(i+1,j),Vector2(i+1,j+1),Vector2(i,j),Vector2(i+1,j+1),Vector2(i,j+1)]:
+			for p in [Vector2(i,j),Vector2(i+1,j+1),Vector2(i+1,j),Vector2(i,j),Vector2(i,j+1),Vector2(i+1,j+1)]:
 				var x = (p.x/(n-1)*0.02-0.01)*X
 				var z = (0.007-p.y/(n-1)*0.014)*Z
 				m.add_vertex(Vector3(x,height(x,z),z))
@@ -35,3 +35,6 @@ func build():
 	instance.material_override = mat
 	add_child(instance)
 	instance.create_trimesh_collision()
+	var body = instance.get_child(0)
+	var collision = body.get_child(0)
+	collision.shape.backface_collision = true
