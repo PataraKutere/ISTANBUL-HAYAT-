@@ -431,6 +431,18 @@ func _ready():
 	hud_theme.default_font_size = 22 if large_controls else 18
 	hud_scale.text = "Kontroller: Büyük" if large_controls else "Kontroller: Normal"
 	menu.add_child(hud_scale)
+	var joystick_side = Button.new()
+	joystick_side.theme = hud_theme
+	joystick_side.text = "Joystick: Sağ" if bool(preferences.get_value("hud","joystick_right",false)) else "Joystick: Sol"
+	menu.add_child(joystick_side)
+	joystick_side.pressed.connect(func():
+		var settings = ConfigFile.new()
+		settings.load("user://settings.cfg")
+		var right = not bool(settings.get_value("hud","joystick_right",false))
+		settings.set_value("hud","joystick_right",right)
+		settings.save("user://settings.cfg")
+		joystick_side.text = ("Joystick: Sağ" if right else "Joystick: Sol") + " (sonraki açılış)"
+	)
 	hud_scale.pressed.connect(func():
 		var large = hud_theme.default_font_size == 18
 		hud_theme.default_font_size = 22 if large else 18
