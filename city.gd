@@ -8,6 +8,7 @@ var player: Node3D
 var follow_camera: Camera3D
 var spawn_position: Vector3
 var spawn_ready = false
+var career: Node
 var last_chunk = Vector2i(99999,99999)
 var shared_plaster: NoiseTexture2D
 var shared_asphalt: NoiseTexture2D
@@ -17,6 +18,8 @@ var pedestrian_clock = 0.0
 var pedestrian_update_accumulator = 0.0
 func _process(_delta):
 	update_pedestrians(_delta)
+	if is_instance_valid(career) and is_instance_valid(player):
+		career.tick(player.global_position,player.linear_velocity.length())
 	if is_instance_valid(follow_camera) and is_instance_valid(player):
 		var forward = player.global_transform.basis.z
 		forward.y = 0.0
@@ -143,6 +146,9 @@ func _ready():
 	add_child(traffic)
 	traffic.setup(data.roads,terrain)
 	setup_pedestrians(data.roads)
+	career = preload("res://career.gd").new()
+	add_child(career)
+	career.setup(data.roads,terrain,self)
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
 	add_child(label)
