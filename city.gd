@@ -72,6 +72,8 @@ func _ready():
 	plane.size = Vector2(3000,3000)
 	ground.mesh = plane
 	add_child(ground)
+	ground.create_trimesh_collision()
+	buildings.create_trimesh_collision()
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-30,0)
 	add_child(sun)
@@ -80,7 +82,17 @@ func _ready():
 	camera.position = Vector3(0,180,200)
 	camera.look_at(Vector3.ZERO)
 	camera.current = true
-	camera.add_to_group("map_camera")
+	var car = preload("res://car.gd").new()
+	for road in data.roads:
+		if road.tags.get("highway","") in ["residential","tertiary","secondary"]:
+			var p = road.points[0]
+			car.position = Vector3(p[0],1.0,p[1])
+			break
+	add_child(car)
+	camera.reparent(car)
+	camera.position = Vector3(0,4,-8)
+	camera.look_at(car.global_position+Vector3(0,1,0))
+	
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
 	add_child(label)
