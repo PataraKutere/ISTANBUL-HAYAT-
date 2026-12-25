@@ -31,6 +31,7 @@ var passenger_onboard = false
 var route_stops: Array[Vector3] = []
 var stop_index: int = 0
 var stop_dwell: float = 0.0
+var service_dwell: float = 0.0
 var last_tick_ms: int = 0
 func setup(roads, terrain, city):
 	city_ref = city
@@ -202,6 +203,7 @@ func start_job(title: String, origin: Vector3):
 				previous = chosen
 		route_stops.append(destination)
 		reward += route_stops.size()*35
+	service_dwell = 0.0
 	phase = 1
 	marker.position = pickup
 	marker.visible = true
@@ -224,6 +226,14 @@ func tick(position: Vector3, speed: float):
 	var angle = atan2(target.x-position.x,-(target.z-position.z))
 	bearing = ["K","KD","D","GD","G","GB","B","KB"][posmod(roundi(angle/(PI/4.0)),8)]
 	if distance<5.0 and speed<1.5 and (not is_instance_valid(city_ref) or not city_ref.on_foot or kind == "Kurye"):
+		if is_instance_valid(city_ref) and kind in ["Yük","Polis","Ambulans"]:
+			var required = 4.0 if kind == "Yük" else 3.0
+			service_dwell += dt
+			if service_dwell < required:
+				update_status(distance)
+				status.text += " | İşlem: %d%%" % roundi(service_dwell/required*100.0)
+				return
+			service_dwell = 0.0
 		if not route_stops.is_empty():
 			stop_dwell += dt
 			if stop_dwell < 2.0:
@@ -269,6 +279,7 @@ func tick(position: Vector3, speed: float):
 			save.save("user://career.cfg")
 	else:
 		stop_dwell = 0.0
+		service_dwell = 0.0
 	update_status(distance)
 func update_status(distance: float = 0.0):
 	if is_instance_valid(navigation_label) and phase != 0:
