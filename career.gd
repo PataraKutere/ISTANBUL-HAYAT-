@@ -125,6 +125,9 @@ func setup(roads, terrain, city):
 	update_status()
 func start_job(title: String, origin: Vector3):
 	if phase != 0 or points.size()<2: return
+	if city_ref.on_foot and title != "Kurye":
+		status.text = "Bu meslek için araca binmelisin."
+		return
 	var nearest = INF
 	for p in points:
 		var d = p.distance_to(origin)
@@ -183,7 +186,7 @@ func tick(position: Vector3, speed: float):
 	var distance = Vector2(position.x-target.x,position.z-target.z).length()
 	var angle = atan2(target.x-position.x,-(target.z-position.z))
 	bearing = ["K","KD","D","GD","G","GB","B","KB"][posmod(roundi(angle/(PI/4.0)),8)]
-	if distance<5.0 and speed<1.5:
+	if distance<5.0 and speed<1.5 and (not city_ref.on_foot or kind == "Kurye"):
 		if not route_stops.is_empty():
 			stop_dwell += dt
 			if stop_dwell < 2.0:
@@ -195,7 +198,8 @@ func tick(position: Vector3, speed: float):
 			passenger_onboard = kind in ["Taksi","Ambulans","Minibüs","Otobüs"]
 			if is_instance_valid(mission_prop):
 				if is_instance_valid(city_ref) and kind in ["Kurye","Yük"]:
-					mission_prop.reparent(city_ref.player,false)
+					var carrier = city_ref.walker if city_ref.on_foot else city_ref.player
+					mission_prop.reparent(carrier,false)
 					mission_prop.position = Vector3(0,0.8,-1.2)
 				else:
 					mission_prop.visible = false
