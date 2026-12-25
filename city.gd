@@ -328,7 +328,7 @@ func build_road_chunk(records):
 		if road.tags.get("highway","") not in ["primary","secondary","tertiary","residential"]: continue
 		if road.tags.get("oneway","") == "yes": continue
 		var a = Vector3(road.points[0][0],0.24,road.points[0][1])
-		var b = Vector3(road.points[1][0],0.19,road.points[1][1])
+		var b = Vector3(road.points[1][0],0.24,road.points[1][1])
 		var length = a.distance_to(b)
 		if length < 1.0: continue
 		var tangent = (b-a).normalized()
@@ -356,6 +356,7 @@ func build_road_chunk(records):
 	lamps.mesh = pole
 	lamps.transform_format = MultiMesh.TRANSFORM_3D
 	var positions: Array[Vector3] = []
+	var occupied_lamp_cells = {}
 	for road in records:
 		if road.tags.get("highway","") not in ["primary","secondary","tertiary","residential"]: continue
 		var a = Vector3(road.points[0][0],0,road.points[0][1])
@@ -363,6 +364,9 @@ func build_road_chunk(records):
 		if a.distance_to(b) < 2.0: continue
 		var p = (a+b)*0.5+(b-a).normalized().cross(Vector3.UP)*4.5
 		if posmod(floori(p.x/12.0)+floori(p.z/12.0),3) != 0: continue
+		var cell = Vector2i(floori(p.x/18.0),floori(p.z/18.0))
+		if occupied_lamp_cells.has(cell): continue
+		occupied_lamp_cells[cell] = true
 		p.y = terrain.height(p.x,p.z)+2.75
 		positions.append(p)
 	lamps.instance_count = positions.size()
@@ -389,7 +393,7 @@ func build_road_chunk(records):
 		var half_width = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
 		for i in range(p.size()-1):
 			var a = Vector3(p[i][0],0.30,p[i][1])
-			var b = Vector3(p[i+1][0],0.25,p[i+1][1])
+			var b = Vector3(p[i+1][0],0.30,p[i+1][1])
 			if a.distance_to(b)<0.01: continue
 			var n = (b-a).normalized().cross(Vector3.UP)
 			for side in [-1,1]:
