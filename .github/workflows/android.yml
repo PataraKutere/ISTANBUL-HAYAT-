@@ -13,10 +13,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/cache/restore@v4
+        id: osm-cache
+        with:
+          path: data/kayisdagi.json
+          key: kayisdagi-osm-v1
       - name: Import and validate real OSM
         run: |
-          python3 tools/import_osm.py
+          test -s data/kayisdagi.json || python3 tools/import_osm.py
           python3 -c 'import json; d=json.load(open("data/kayisdagi.json")); assert len(d["roads"])>100 and len(d["buildings"])>100; print(len(d["roads"]),len(d["buildings"]))'
+      - uses: actions/cache/save@v4
+        if: steps.osm-cache.outputs.cache-hit != 'true'
+        with:
+          path: data/kayisdagi.json
+          key: kayisdagi-osm-v1
       - name: Godot and templates
         run: |
           base=https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable
@@ -42,7 +52,7 @@ jobs:
           ! grep -E 'SCRIPT ERROR|Parse Error|Missing real OSM data' smoke.log
       - name: Export APK
         run: |
-          godot --headless --path . --export-debug Android build/istanbul.apk
+          godot --verbose --headless --path . --export-debug Android build/istanbul.apk
           test -s build/istanbul.apk
           unzip -l build/istanbul.apk | grep 'lib/arm64-v8a/libgodot_android.so'
           sha256sum build/istanbul.apk > build/SHA256SUMS
