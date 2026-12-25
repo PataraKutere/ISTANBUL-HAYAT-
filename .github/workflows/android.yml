@@ -124,7 +124,18 @@ jobs:
               for ap in players:
                   for clip in ap.get_animation_list():
                       if clip != "RESET" and ap.get_animation(clip).length > 0.1:
-                          valid = true
+                          ap.play(clip)
+                          ap.advance(0.0)
+                          var skeleton = skeletons[0] if not skeletons.is_empty() else null
+                          if skeleton != null:
+                              var before = []
+                              for bone in range(skeleton.get_bone_count()):
+                                  before.append(skeleton.get_bone_pose(bone))
+                              ap.advance(minf(0.25,ap.get_animation(clip).length*0.5))
+                              for bone in range(skeleton.get_bone_count()):
+                                  if not before[bone].is_equal_approx(skeleton.get_bone_pose(bone)):
+                                      valid = true
+                                      break
               print("Pedestrian skeletons: ",skeletons.size()," animation players: ",players.size())
               quit(0 if not skeletons.is_empty() and valid else 1)
           EOF
