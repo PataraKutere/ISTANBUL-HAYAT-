@@ -37,13 +37,13 @@ func setup(roads, terrain, city):
 			var b = Vector2(road.points[i+1][0],road.points[i+1][1])
 			if a.distance_to(b)<12: continue
 			var p = (a+b)*0.5
-			if absf(p.x)>700 or absf(p.y)>650: continue
+			if p.x < terrain.west*terrain.X+40 or p.x > terrain.east*terrain.X-40 or p.y < -terrain.north*terrain.Z+40 or p.y > -terrain.south*terrain.Z-40: continue
 			points.append(Vector3(p.x,terrain.height(p.x,p.y)+0.3,p.y))
 	for p in points:
 		var separated = true
 		for station in stations:
 			if station.distance_to(p)<250.0: separated = false
-		if separated and stations.size()<8:
+		if separated and stations.size()<20:
 			stations.append(p)
 			var sign = Label3D.new()
 			sign.text = "YAKIT"
