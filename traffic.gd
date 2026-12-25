@@ -1,6 +1,6 @@
 extends Node3D
 var agents = []
-func setup(roads):
+func setup(roads, terrain = null):
 	var mesh = BoxMesh.new()
 	mesh.size = Vector3(1.7,1.4,3.8)
 	for road in roads:
@@ -9,7 +9,7 @@ func setup(roads):
 		if road.points.size() < 3: continue
 		var points = PackedVector3Array()
 		for p in road.points:
-			points.append(Vector3(p[0],0.8,p[1]))
+			points.append(Vector3(p[0],0.8 + (terrain.height(p[0],p[1]) if terrain != null else 0.0),p[1]))
 		var car = AnimatableBody3D.new()
 		var visual = MeshInstance3D.new()
 		visual.mesh = mesh
