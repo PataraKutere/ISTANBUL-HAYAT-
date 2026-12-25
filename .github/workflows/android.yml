@@ -82,7 +82,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: assets/vehicles
-          key: tevy-vehicles-v1-lod1-lod2
+          key: tevy-vehicles-v1-decoded-lod1-lod2
       - name: Fetch pinned CC0 vehicle assets
         run: |
           mkdir -p assets/vehicles
@@ -94,6 +94,11 @@ jobs:
               test -s "$file" || curl -fL --retry 4 --retry-all-errors "https://tevy.dev/models/$source/v1/lod$lod.glb" -o "$file"
               python3 -c 'import struct,sys,pathlib; b=pathlib.Path(sys.argv[1]).read_bytes(); assert b[:4]==b"glTF" and struct.unpack_from("<II",b,4)==(2,len(b))' "$file"
             done
+          done
+          npm install --prefix /tmp/vehicle-convert --no-audit --no-fund @gltf-transform/cli@4.2.1
+          for file in assets/vehicles/*.glb; do
+            /tmp/vehicle-convert/node_modules/.bin/gltf-transform decompress "$file" "$file.decoded.glb"
+            mv "$file.decoded.glb" "$file"
           done
           sha256sum assets/vehicles/*.glb > assets/vehicles/SHA256SUMS
           printf '%s\n' 'Tevy Family Sedan and Mid-Size SUV, v1, CC0 1.0' 'https://tevy.dev/models/family-sedan' 'https://tevy.dev/models/suv' > assets/vehicles/LICENSE.txt
