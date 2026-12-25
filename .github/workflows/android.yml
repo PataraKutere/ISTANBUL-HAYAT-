@@ -185,6 +185,17 @@ jobs:
                   if career.phase != 0 or career.balance <= before or career.passenger_onboard:
                       quit(1)
                       return
+              career.balance = 1000
+              career.bank_balance = 0
+              career.transfer_bank(500)
+              assert(career.balance == 500 and career.bank_balance == 500)
+              career.transfer_bank(-500)
+              assert(career.balance == 1000 and career.bank_balance == 0)
+              career.transfer_bank(1500)
+              assert(career.balance == 1000 and career.bank_balance == 0)
+              career.transfer_bank(-500)
+              assert(career.balance == 1000 and career.bank_balance == 0)
+              print("Bank transfer and insufficient funds regression passed")
               print("Five career mission flows and passenger lifecycle passed")
               quit(0)
           EOF
