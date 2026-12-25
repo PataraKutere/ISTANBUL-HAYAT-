@@ -212,7 +212,8 @@ func _physics_process(delta):
 
 func collect_visual_wheels(node: Node):
 	for child in node.get_children():
-		if child is Node3D and ("wheel" in String(child.name).to_lower() or "tire" in String(child.name).to_lower()):
+		var label = String(child.name).to_lower().replace("_","").replace("-","")
+		if child is Node3D and (label in ["wheelfl","wheelfr","wheelrl","wheelrr"] or "tire" in label or ("wheel" in label and not "steer" in label)):
 			imported_wheels.append(child)
 			wheel_rest[child] = child.transform
 		else:
@@ -225,7 +226,10 @@ func _process(delta):
 		var rest: Transform3D = wheel_rest[wheel]
 		wheel.transform = rest
 		if to_local(wheel.global_position).z > 0.4:
-			wheel.rotate_object_local(Vector3.UP,steering)
+			if not "steer" in String(wheel.get_parent().name).to_lower():
+				wheel.rotate_object_local(Vector3.UP,steering)
+			else:
+				wheel.get_parent().rotation.y = steering
 		wheel.rotate_object_local(Vector3.RIGHT,wheel_spin)
 
 func right_vehicle():
