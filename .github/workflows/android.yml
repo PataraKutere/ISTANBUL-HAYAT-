@@ -118,6 +118,7 @@ jobs:
                   return
               var actor = scene.instantiate()
               root.add_child.call_deferred(actor)
+              await process_frame
               var skeletons = actor.find_children("*","Skeleton3D",true,false)
               var players = actor.find_children("*","AnimationPlayer",true,false)
               var valid = false
