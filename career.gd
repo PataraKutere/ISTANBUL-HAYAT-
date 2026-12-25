@@ -4,6 +4,9 @@ var completed: int = 0
 var experience: int = 0
 var career_counts: Dictionary = {}
 var total_earned: int = 0
+var fuel: float = 100.0
+var last_position: Vector3
+var has_last_position = false
 var phase: int = 0
 var kind: String = ""
 var pickup: Vector3
@@ -30,6 +33,7 @@ func setup(roads, terrain, city):
 		experience = maxi(0,int(save.get_value("career","experience",completed*25)))
 		career_counts = save.get_value("career","counts",{})
 		total_earned = maxi(balance,int(save.get_value("career","total_earned",balance)))
+		fuel = clampf(float(save.get_value("career","fuel",100.0)),0.0,100.0)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var panel = VBoxContainer.new()
@@ -39,6 +43,16 @@ func setup(roads, terrain, city):
 	panel.add_child(status)
 	var row = HBoxContainer.new()
 	panel.add_child(row)
+	var refuel = Button.new()
+	refuel.text = "Yakıt al (100 TL)"
+	panel.add_child(refuel)
+	refuel.pressed.connect(func():
+		if balance >= 100 and fuel < 99.0:
+			balance -= 100
+			fuel = 100.0
+			persist_economy()
+			update_status()
+	)
 	for title in ["Kurye","Yük","Taksi","Polis","Ambulans"]:
 		var button = Button.new()
 		button.text = title
@@ -81,6 +95,11 @@ func start_job(title: String, origin: Vector3):
 	marker.visible = true
 	update_status()
 func tick(position: Vector3, speed: float):
+	if has_last_position and speed > 2.0:
+		var distance_traveled = position.distance_to(last_position)
+		if distance_traveled < 10.0: fuel = maxf(0.0,fuel-distance_traveled*0.003)
+	last_position = position
+	has_last_position = true
 	if phase == 0: return
 	var target = pickup if phase == 1 else destination
 	var distance = Vector2(position.x-target.x,position.z-target.z).length()
@@ -104,10 +123,12 @@ func tick(position: Vector3, speed: float):
 			save.set_value("career","experience",experience)
 			save.set_value("career","counts",career_counts)
 			save.set_value("career","total_earned",total_earned)
+			save.set_value("career","fuel",fuel)
 			save.save("user://career.cfg")
 	update_status(distance)
 func update_status(distance: float = 0.0):
 	status.text = "Bakiye: %d TL | Görev: %d | Seviye: %d" % [balance,completed,1+floori(experience/100.0)]
+	status.text += " | Yakıt: %d%%" % roundi(fuel)
 	if phase != 0:
 		status.text += "\n%s: %s | %d m | %d TL" % [kind,mission_instruction(),roundi(distance),reward]
 		status.text += " | Yön: " + bearing
@@ -115,3 +136,10 @@ func update_status(distance: float = 0.0):
 func mission_instruction() -> String:
 	var stages = {"Kurye":["Paketi al","Paketi teslim et"],"Yük":["Yükleme noktasına git","Yükü boşalt"],"Taksi":["Yolcuyu al","Yolcuyu bırak"],"Polis":["İhbar noktasına git","Kontrol noktasına dön"],"Ambulans":["Hasta alım noktasına git","Hastaneye ulaş"]}
 	return stages.get(kind,["Alım noktasına git","Teslim noktasına git"])[0 if phase==1 else 1]
+
+func persist_economy():
+	var save = ConfigFile.new()
+	save.load("user://career.cfg")
+	save.set_value("career","balance",balance)
+	save.set_value("career","fuel",fuel)
+	save.save("user://career.cfg")
