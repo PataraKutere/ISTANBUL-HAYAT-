@@ -57,7 +57,9 @@ func run_test():
 		quit(1)
 		return
 	print("Vehicle movement, brake, steering and exploration tests passed")
-	car.right_vehicle()
+	car.global_transform = Transform3D(Basis.IDENTITY,Vector3(0,1,0))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
 	car.held["Gaz"] = true
 	car.held["Fren"] = false
 	car.held["Sol"] = false
