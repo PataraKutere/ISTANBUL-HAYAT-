@@ -116,11 +116,23 @@ func _ready():
 	camera.look_at(Vector3.ZERO)
 	camera.current = true
 	var car = preload("res://car.gd").new()
+	var best = INF
 	for road in data.roads:
-		if road.tags.get("highway","") in ["residential","tertiary","secondary"]:
-			var p = road.points[0]
-			car.position = Vector3(p[0],terrain.height(p[0],p[1])+1.0,p[1])
-			break
+		if road.tags.get("highway","") not in ["residential","tertiary","secondary"]: continue
+		for i in range(road.points.size()-1):
+			var a = Vector2(road.points[i][0],road.points[i][1])
+			var b = Vector2(road.points[i+1][0],road.points[i+1][1])
+			var p = (a+b)*0.5
+			if absf(p.x)>750.0 or absf(p.y)>680.0: continue
+			var k = Vector2i(floori(p.x/128.0),floori(p.y/128.0))
+			if not building_chunks.has(k): continue
+			if p.length_squared() >= best: continue
+			best = p.length_squared()
+			car.position = Vector3(p.x,terrain.height(p.x,p.y)+1.0,p.y)
+			car.rotation.y = atan2(b.x-a.x,b.y-a.y)
+	if best == INF:
+		push_error("No safe interior road spawn")
+		return
 	car.freeze = true
 	add_child(car)
 	player = car
