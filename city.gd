@@ -562,6 +562,7 @@ func add_imported_oaks(parent: Node3D, points: Array[Vector3]) -> bool:
 			mm.set_instance_transform(i,Transform3D(basis,p-basis*offset)*part.pose)
 		var inst = MultiMeshInstance3D.new()
 		inst.multimesh = mm
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		inst.visibility_range_end = 180.0
 		inst.visibility_range_end_margin = 15.0
 		parent.add_child(inst)
