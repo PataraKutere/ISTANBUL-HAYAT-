@@ -163,6 +163,21 @@ func build_chunk(records):
 	var roof_count = 0
 	var wallmat = StandardMaterial3D.new()
 	wallmat.albedo_color = Color(0.65,0.61,0.55)
+	var noise = FastNoiseLite.new()
+	noise.frequency = 0.16
+	var plaster = NoiseTexture2D.new()
+	plaster.width = 128
+	plaster.height = 128
+	plaster.seamless = true
+	plaster.noise = noise
+	var ramp = Gradient.new()
+	ramp.set_color(0,Color(0.72,0.70,0.67))
+	ramp.set_color(1,Color(1.0,0.98,0.94))
+	plaster.color_ramp = ramp
+	wallmat.albedo_texture = plaster
+	wallmat.uv1_triplanar = true
+	wallmat.uv1_scale = Vector3.ONE*0.5
+	wallmat.roughness = 0.9
 	wallmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	walls.surface_begin(Mesh.PRIMITIVE_TRIANGLES,wallmat)
 	for building in records:
