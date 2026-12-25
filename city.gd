@@ -333,6 +333,33 @@ func build_road_chunk(records):
 	var instance = MeshInstance3D.new()
 	instance.mesh = mesh
 	parent.add_child(instance)
+	var lamps = MultiMesh.new()
+	var pole = CylinderMesh.new()
+	pole.top_radius = 0.065
+	pole.bottom_radius = 0.09
+	pole.height = 5.5
+	lamps.mesh = pole
+	lamps.transform_format = MultiMesh.TRANSFORM_3D
+	var positions: Array[Vector3] = []
+	for road in records:
+		if road.tags.get("highway","") not in ["primary","secondary","tertiary","residential"]: continue
+		var a = Vector3(road.points[0][0],0,road.points[0][1])
+		var b = Vector3(road.points[1][0],0,road.points[1][1])
+		if a.distance_to(b) < 8.0: continue
+		var p = (a+b)*0.5+(b-a).normalized().cross(Vector3.UP)*4.5
+		if posmod(floori(p.x/12.0)+floori(p.z/12.0),3) != 0: continue
+		p.y = terrain.height(p.x,p.z)+2.75
+		positions.append(p)
+	lamps.instance_count = positions.size()
+	for i in range(positions.size()):
+		lamps.set_instance_transform(i,Transform3D(Basis.IDENTITY,positions[i]))
+	if positions.size() > 0:
+		var poles = MultiMeshInstance3D.new()
+		poles.multimesh = lamps
+		var steel = StandardMaterial3D.new()
+		steel.albedo_color = Color(0.35,0.38,0.4)
+		poles.material_override = steel
+		parent.add_child(poles)
 	var sidewalk = ImmediateMesh.new()
 	var sidewalk_vertices = 0
 	var pavement = StandardMaterial3D.new()
