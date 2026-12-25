@@ -706,7 +706,7 @@ func build_road_chunk(records):
 	mat.albedo_color = Color(0.43,0.44,0.45)
 	if shared_asphalt == null:
 		var asphalt_noise = FastNoiseLite.new()
-		asphalt_noise.frequency = 0.75
+		asphalt_noise.frequency = 0.18
 		var asphalt = NoiseTexture2D.new()
 		asphalt.width = 128
 		asphalt.height = 128
@@ -724,7 +724,7 @@ func build_road_chunk(records):
 		shared_asphalt.set_meta("normal_map",bump)
 	mat.normal_enabled = true
 	mat.normal_texture = shared_asphalt.get_meta("normal_map")
-	mat.normal_scale = 0.12
+	mat.normal_scale = 0.035
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE*0.8
 	mat.roughness = 0.96
@@ -733,17 +733,25 @@ func build_road_chunk(records):
 	for road in records:
 		var p = road.points
 		for i in range(p.size()-1):
-			var a = Vector3(p[i][0],0.16,p[i][1])
-			var b = Vector3(p[i+1][0],0.16,p[i+1][1])
+			var a = Vector3(p[i][0],0.22,p[i][1])
+			var b = Vector3(p[i+1][0],0.22,p[i+1][1])
 			var lanes = clampf(float(road.tags.get("lanes","2")),1.0,8.0)
 			var width = clampf(float(road.tags.get("width",str(lanes*3.1))),2.0,28.0)
 			if road.tags.get("highway","") in ["footway","path","steps"]:
 				width = 1.8
 			var d = (b-a).normalized().cross(Vector3.UP)*width*0.5
 			if a.distance_to(b)<0.01: continue
-			for v in [a-d,b-d,b+d,a-d,b+d,a+d]:
-				mesh.surface_set_normal(Vector3.UP)
-				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
+			var steps = maxi(1,ceili(a.distance_to(b)/2.0))
+			var across = maxi(1,ceili(width/2.0))
+			for k in range(steps):
+				var start = a.lerp(b,float(k)/steps)
+				var finish = a.lerp(b,float(k+1)/steps)
+				for w in range(across):
+					var left = -d+2.0*d*float(w)/across
+					var right = -d+2.0*d*float(w+1)/across
+					for v in [start+left,finish+left,finish+right,start+left,finish+right,start+right]:
+						mesh.surface_set_normal(Vector3.UP)
+						mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 	# Fill shared road nodes with junction fans.
 	var junctions = {}
 	for road in records:
@@ -756,7 +764,7 @@ func build_road_chunk(records):
 			var key = Vector2(p[0],p[1])
 			junctions[key] = maxf(junctions.get(key,0.0),radius)
 	for key in junctions:
-		var center = Vector3(key.x,0.29,key.y)
+		var center = Vector3(key.x,0.24,key.y)
 		var radius = junctions[key]*1.06
 		for j in range(24):
 			var a = TAU*j/24.0
@@ -774,8 +782,8 @@ func build_road_chunk(records):
 	for road in records:
 		if road.tags.get("highway","") not in ["primary","secondary","tertiary","residential"]: continue
 		if road.tags.get("oneway","") == "yes": continue
-		var a = Vector3(road.points[0][0],0.24,road.points[0][1])
-		var b = Vector3(road.points[1][0],0.24,road.points[1][1])
+		var a = Vector3(road.points[0][0],0.29,road.points[0][1])
+		var b = Vector3(road.points[1][0],0.29,road.points[1][1])
 		var length = a.distance_to(b)
 		if length < 1.0: continue
 		var tangent = (b-a).normalized()
