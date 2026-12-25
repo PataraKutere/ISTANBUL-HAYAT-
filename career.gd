@@ -9,6 +9,7 @@ var reward: int = 0
 var points: Array[Vector3] = []
 var status: Label
 var marker: MeshInstance3D
+var bearing: String = ""
 func setup(roads, terrain, city):
 	for road in roads:
 		if road.tags.get("highway","") not in ["residential","secondary","tertiary"]: continue
@@ -76,6 +77,8 @@ func tick(position: Vector3, speed: float):
 	if phase == 0: return
 	var target = pickup if phase == 1 else destination
 	var distance = Vector2(position.x-target.x,position.z-target.z).length()
+	var angle = atan2(target.x-position.x,-(target.z-position.z))
+	bearing = ["K","KD","D","GD","G","GB","B","KB"][posmod(roundi(angle/(PI/4.0)),8)]
 	if distance<5.0 and speed<1.5:
 		if phase == 1:
 			phase = 2
@@ -94,3 +97,4 @@ func update_status(distance: float = 0.0):
 	status.text = "Bakiye: %d TL | Görev: %d" % [balance,completed]
 	if phase != 0:
 		status.text += "\n%s: %s | %d m | %d TL" % [kind,"Alım noktasına git" if phase==1 else "Teslim noktasına git",roundi(distance),reward]
+		status.text += " | Yön: " + bearing
