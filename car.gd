@@ -195,14 +195,15 @@ func _physics_process(delta):
 		engine_force = (-650.0 if indoor_mode else -1400.0) if speed < (3.0 if indoor_mode else 7.0) else 0.0
 	brake = 180.0 if (stop and not reverse_engaged) or (gas and signed_speed < -0.7) else (18.0 if not gas and not stop else 0.0)
 	if brake > 0.0 or not fuel_available: engine_force = 0.0
-	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.38,0.065,clampf(speed/12.0,0.0,1.0)),delta*1.4)
+	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.34,0.055,clampf(speed/12.0,0.0,1.0)),delta*1.4)
 	var up = global_transform.basis.y.normalized()
 	var correction = up.cross(Vector3.UP)
 	var grounded = 0
 	for child in get_children():
 		if child is VehicleWheel3D and child.is_in_contact(): grounded += 1
 	if grounded >= 2:
-		apply_torque(correction*3200.0)
+		var tilt_rate = angular_velocity-Vector3.UP*angular_velocity.y
+		apply_torque(correction*5200.0-tilt_rate*1400.0)
 	if up.dot(Vector3.UP) < 0.35 and speed < 2.0:
 		rollover_time += delta
 		if rollover_time > 1.5: right_vehicle()
