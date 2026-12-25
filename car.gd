@@ -1,6 +1,7 @@
 extends VehicleBody3D
 var held = {}
 var exploration_mode = false
+var reverse_engaged = false
 var imported_wheels: Array[Node3D] = []
 var wheel_rest = {}
 var wheel_spin = 0.0
@@ -122,7 +123,11 @@ func _physics_process(delta):
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
 	var horizontal = Vector3(linear_velocity.x,0,linear_velocity.z)
 	var speed = horizontal.length()
-	speed_label.text = "%d km/sa" % roundi(speed*3.6)
+	var signed_speed = horizontal.dot(global_transform.basis.z.normalized())
+	if gas: reverse_engaged = false
+	elif stop and speed < 0.7: reverse_engaged = true
+	elif not stop: reverse_engaged = false
+	speed_label.text = "%s  %d km/sa" % ["R" if reverse_engaged else "D",roundi(speed*3.6)]
 	var limit = 48.0 if exploration_mode else 38.0
 	var power = 4800.0 if exploration_mode else 3600.0
 	if speed > limit:
@@ -130,9 +135,10 @@ func _physics_process(delta):
 		linear_velocity = Vector3(capped.x,linear_velocity.y,capped.z)
 		speed = limit
 	engine_force = lerpf(power,950.0,clampf(speed/limit,0.0,1.0)) if gas and not stop and speed < limit else 0.0
-	if stop and not gas and speed < 0.7:
-		engine_force = -700.0
-	brake = 180.0 if stop and engine_force >= 0.0 else 0.0
+	if stop and not gas and reverse_engaged:
+		engine_force = -1400.0 if speed < 7.0 else 0.0
+	brake = 180.0 if (stop and not reverse_engaged) or (gas and signed_speed < -0.7) else 0.0
+	if brake > 0.0: engine_force = 0.0
 	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.38,0.065,clampf(speed/12.0,0.0,1.0)),delta*1.4)
 	var up = global_transform.basis.y.normalized()
 	var correction = up.cross(Vector3.UP)
@@ -159,6 +165,7 @@ func _process(delta):
 		wheel.rotate_object_local(Vector3.RIGHT,wheel_spin)
 
 func right_vehicle():
+	reverse_engaged = false
 	var heading = rotation.y
 	global_transform = Transform3D(Basis(Vector3.UP,heading),global_position+Vector3.UP*1.0)
 	linear_velocity = Vector3.ZERO
