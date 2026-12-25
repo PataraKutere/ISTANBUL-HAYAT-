@@ -57,4 +57,38 @@ func run_test():
 		quit(1)
 		return
 	print("Vehicle movement, brake, steering and exploration tests passed")
+	car.right_vehicle()
+	car.held["Gaz"] = true
+	car.held["Fren"] = false
+	car.held["Sol"] = false
+	car.held["Sağ"] = false
+	var peak = 0.0
+	var t60 = -1.0
+	var t100 = -1.0
+	for frame in range(1200):
+		await physics_frame
+		var kmh = car.linear_velocity.length()*3.6
+		peak = maxf(peak,kmh)
+		if kmh >= 60.0 and t60 < 0.0: t60 = frame/60.0
+		if kmh >= 100.0 and t100 < 0.0: t100 = frame/60.0
+	print("Measured peak km/h: ",peak,"; 0-60 seconds: ",t60,"; 0-100 seconds: ",t100)
+	if t60 < 0.0 or t100 < 0.0:
+		push_error("Acceleration target not reached in 20 seconds")
+		quit(1)
+		return
+	car.held["Sol"] = true
+	for frame in range(120):
+		await physics_frame
+		if car.global_transform.basis.y.dot(Vector3.UP) < 0.5:
+			push_error("Vehicle stability regression")
+			quit(1)
+			return
+	car.held["Gaz"] = false
+	car.held["Sol"] = false
+	car.right_vehicle()
+	await physics_frame
+	if car.global_transform.basis.y.dot(Vector3.UP) < 0.9:
+		push_error("Vehicle recovery failed")
+		quit(1)
+		return
 	quit(0)
