@@ -1,6 +1,10 @@
 extends Node3D
 var grid = []
 var n = 0
+var west = -0.01
+var east = 0.01
+var south = -0.007
+var north = 0.007
 const X = 111320.0 * 0.754927
 const Z = 111320.0
 func load_grid():
@@ -9,11 +13,16 @@ func load_grid():
 	var d = JSON.parse_string(f.get_as_text())
 	n = int(d.size)
 	grid = d.elevation
+	var b = d.get("bounds",[40.974,29.154,40.988,29.174])
+	south = float(b[0])-40.981
+	west = float(b[1])-29.164
+	north = float(b[2])-40.981
+	east = float(b[3])-29.164
 	return n > 1 and grid.size() == n*n
 func height(x:float,z:float)->float:
 	if n < 2: return 0.0
-	var u = clampf((x/X+0.01)/0.02,0,1)*(n-1)
-	var v = clampf((0.007-z/Z)/0.014,0,1)*(n-1)
+	var u = clampf((x/X-west)/(east-west),0,1)*(n-1)
+	var v = clampf((-z/Z-south)/(north-south),0,1)*(n-1)
 	var i = mini(int(u),n-2)
 	var j = mini(int(v),n-2)
 	var a = float(grid[j*n+i])
@@ -39,8 +48,8 @@ func stream_around(x:float,z:float):
 	var bounds = {}
 	for j in range(n-1):
 		for i in range(n-1):
-			var px = ((i+0.5)/(n-1)*0.02-0.01)*X
-			var pz = (0.007-(j+0.5)/(n-1)*0.014)*Z
+			var px = ((i+0.5)/(n-1)*(east-west)+west)*X
+			var pz = (-south-(j+0.5)/(n-1)*(north-south))*Z
 			var k = Vector2i(floori(px/128.0),floori(pz/128.0))
 			if absi(k.x-key.x)>2 or absi(k.y-key.y)>2 or patches.has(k): continue
 			var cell = Rect2i(i,j,1,1)
@@ -54,8 +63,8 @@ func build_patch(i0:int,j0:int,i1:int,j1:int):
 	for j in range(j0,j1):
 		for i in range(i0,i1):
 			for p in [Vector2(i,j),Vector2(i+1,j+1),Vector2(i+1,j),Vector2(i,j),Vector2(i,j+1),Vector2(i+1,j+1)]:
-				var x = (p.x/(n-1)*0.02-0.01)*X
-				var z = (0.007-p.y/(n-1)*0.014)*Z
+				var x = (p.x/(n-1)*(east-west)+west)*X
+				var z = (-south-p.y/(n-1)*(north-south))*Z
 				m.add_vertex(Vector3(x,height(x,z),z))
 	m.generate_normals()
 	var instance = MeshInstance3D.new()
