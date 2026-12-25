@@ -1,6 +1,7 @@
 extends VehicleBody3D
 var held = {}
 var exploration_mode = false
+var indoor_mode = false
 var reverse_engaged = false
 var fuel_available = true
 var imported_wheels: Array[Node3D] = []
@@ -135,8 +136,8 @@ func _physics_process(delta):
 	elif stop and speed < 0.7: reverse_engaged = true
 	elif not stop: reverse_engaged = false
 	speed_label.text = "%s  %d km/sa" % ["R" if reverse_engaged else "D",roundi(speed*3.6)]
-	var limit = 48.0 if exploration_mode else 38.0
-	var power = 4800.0 if exploration_mode else 3600.0
+	var limit = 3.0 if indoor_mode else (48.0 if exploration_mode else 38.0)
+	var power = 900.0 if indoor_mode else (4800.0 if exploration_mode else 3600.0)
 	if speed > limit:
 		var capped = horizontal.normalized()*limit
 		linear_velocity = Vector3(capped.x,linear_velocity.y,capped.z)
