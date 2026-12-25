@@ -10,6 +10,20 @@ func run():
 		push_error("City spawn not ready")
 		quit(1)
 		return
+	var menu = city.get_node_or_null("MainMenu")
+	var play = menu.find_child("ContinueButton",true,false) if menu else null
+	if not is_instance_valid(play) or menu.visible or paused:
+		push_error("Headless menu startup regression")
+		quit(1)
+		return
+	menu.show()
+	paused = true
+	play.pressed.emit()
+	if paused or menu.visible:
+		push_error("Continue button failed to resume city")
+		quit(1)
+		return
+	print("Main menu continue regression passed")
 	city.set_process(false)
 	for i in range(1800):
 		await physics_frame
