@@ -120,6 +120,9 @@ func _ready():
 	camera.position = Vector3(0,4,-8)
 	camera.look_at(car.global_position+Vector3(0,1,0))
 	
+	var traffic = preload("res://traffic.gd").new()
+	add_child(traffic)
+	traffic.setup(data.roads)
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
 	add_child(label)
