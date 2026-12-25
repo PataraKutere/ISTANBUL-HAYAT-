@@ -3,9 +3,18 @@ var terrain = preload("res://terrain.gd").new()
 var building_chunks = {}
 var active_chunks = {}
 var player: Node3D
+var spawn_position: Vector3
+var spawn_ready = false
 var last_chunk = Vector2i(99999,99999)
 func _process(_delta):
-	if is_instance_valid(player): refresh_chunks()
+	if is_instance_valid(player) and spawn_ready:
+		refresh_chunks()
+		if player.position.y < terrain.height(player.position.x,player.position.z)-3.0:
+			player.freeze = true
+			player.position = spawn_position
+			player.linear_velocity = Vector3.ZERO
+			player.angular_velocity = Vector3.ZERO
+			player.freeze = false
 func refresh_chunks():
 	var key = Vector2i(floori(player.position.x/128.0),floori(player.position.z/128.0))
 	if key == last_chunk: return
@@ -112,9 +121,16 @@ func _ready():
 			var p = road.points[0]
 			car.position = Vector3(p[0],terrain.height(p[0],p[1])+1.0,p[1])
 			break
+	car.freeze = true
 	add_child(car)
 	player = car
+	spawn_position = car.position + Vector3.UP * 0.8
+	car.position = spawn_position
 	refresh_chunks()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	car.freeze = false
+	spawn_ready = true
 	camera.reparent(car)
 	camera.position = Vector3(0,4,-8)
 	camera.look_at(car.global_position+Vector3(0,1,0))
