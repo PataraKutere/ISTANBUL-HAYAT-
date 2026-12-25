@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -52,6 +54,8 @@ jobs:
           godot --headless --editor --path . --import
           godot --headless --path . --quit-after 5 2>&1 | tee smoke.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Missing real OSM data' smoke.log
+      - name: Vehicle physics regression
+        run: godot --headless --path . --script res://tests/vehicle_test.gd
       - name: Export APK
         run: |
           godot --verbose --headless --editor --path . --export-debug Android build/istanbul.apk
@@ -62,3 +66,9 @@ jobs:
         with:
           name: istanbul-arm64
           path: build/
+      - name: Publish verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-${GITHUB_SHA:0:7}"
+          gh release create "$tag" build/istanbul.apk build/SHA256SUMS --target "$GITHUB_SHA" --title "Android prototype $tag" --notes "Experimental ARM64 map and driving prototype; device QA pending." --prerelease
