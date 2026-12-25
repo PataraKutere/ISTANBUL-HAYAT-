@@ -54,14 +54,28 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - name: Configure SDK and debug signing
+      - name: Configure SDK and signing
+        env:
+          APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_B64 }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_ALIAS: ${{ secrets.APK_KEYSTORE_ALIAS }}
         run: |
           mkdir -p ~/.config/godot ~/.android build
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.7.tres
-          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname CN=AndroidDebug
+          umask 077
+          if [ -n "$APK_KEYSTORE_B64" ]; then
+            test -n "$APK_KEYSTORE_PASSWORD" && test -n "$APK_KEYSTORE_ALIAS"
+            printf '%s' "$APK_KEYSTORE_B64" | base64 --decode > ~/.android/debug.keystore
+            keytool -list -keystore ~/.android/debug.keystore -storepass "$APK_KEYSTORE_PASSWORD" -alias "$APK_KEYSTORE_ALIAS" >/dev/null
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$APK_KEYSTORE_ALIAS" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$APK_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Persistent signing secrets absent; using temporary debug key"
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname CN=AndroidDebug
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          fi
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
       - name: Import and smoke test
         run: |
           godot --headless --editor --path . --import
@@ -80,8 +94,7 @@ jobs:
       - name: Export APK
         run: |
           ls -l ~/.local/share/godot/export_templates/4.7.stable/android*.apk
-          sed -i "s|keystore/debug=\"\"|keystore/debug=\"$HOME/.android/debug.keystore\"|;s|keystore/debug_user=\"\"|keystore/debug_user=\"androiddebugkey\"|;s|keystore/debug_password=\"\"|keystore/debug_password=\"android\"|" export_presets.cfg
-          godot --verbose --headless --path . --export-debug Android build/istanbul.apk
+          godot --headless --path . --export-debug Android build/istanbul.apk
           test -s build/istanbul.apk
           unzip -l build/istanbul.apk | grep 'lib/arm64-v8a/libgodot_android.so'
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs build/istanbul.apk
