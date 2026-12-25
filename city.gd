@@ -5,6 +5,9 @@ var road_chunks = {}
 var active_road_chunks = {}
 var active_chunks = {}
 var player: Node3D
+var property_room: Node3D
+var property_return: Vector3
+var inside_property = false
 var follow_camera: Camera3D
 var camera_zoom: float = 1.0
 var camera_button: Button
@@ -57,7 +60,7 @@ func _process(_delta):
 func refresh_chunks():
 	var focus = walker if on_foot and is_instance_valid(walker) else player
 	var key = Vector2i(floori(focus.position.x/128.0),floori(focus.position.z/128.0))
-	if key == last_chunk: return
+	if inside_property or key == last_chunk: return
 	last_chunk = key
 	terrain.stream_around(focus.position.x,focus.position.z)
 	for old in active_road_chunks.keys():
@@ -176,6 +179,11 @@ func _ready():
 	exit_button.position = Vector2(24,156)
 	layer.add_child(exit_button)
 	exit_button.pressed.connect(toggle_vehicle)
+	var home_button = Button.new()
+	home_button.text = "Ev / Çıkış"
+	home_button.position = Vector2(24,244)
+	layer.add_child(home_button)
+	home_button.pressed.connect(toggle_home)
 	camera_button = Button.new()
 	camera_button.text = "Kamera: Normal"
 	camera_button.position = Vector2(24,200)
@@ -736,6 +744,7 @@ func update_pedestrians(delta):
 			actor.rotation.y = atan2(direction.x,direction.z)
 
 func toggle_vehicle():
+	if inside_property: return
 	if not on_foot:
 		if player.linear_velocity.length()>1.0: return
 		var side = player.global_position+player.global_transform.basis.x*2.2
@@ -760,3 +769,51 @@ func toggle_vehicle():
 		for child in player.get_children():
 			if child is CanvasLayer: child.visible = true
 		exit_button.text = "Araçtan in"
+
+func room_box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color):
+	var body = StaticBody3D.new()
+	parent.add_child(body)
+	body.position = pos
+	var mesh = MeshInstance3D.new()
+	var box = BoxMesh.new()
+	box.size = dimensions
+	mesh.mesh = box
+	var material = StandardMaterial3D.new()
+	material.albedo_color = color
+	mesh.material_override = material
+	body.add_child(mesh)
+	var collider = CollisionShape3D.new()
+	var shape = BoxShape3D.new()
+	shape.size = dimensions
+	collider.shape = shape
+	body.add_child(collider)
+
+func toggle_home():
+	if not on_foot or not is_instance_valid(walker): return
+	if inside_property:
+		walker.global_position = property_return
+		walker.velocity = Vector3.ZERO
+		inside_property = false
+		property_room.queue_free()
+		return
+	if not career.owned_home or career.phase != 0: return
+	if walker.global_position.distance_to(spawn_position) > 25.0: return
+	property_return = walker.global_position
+	property_room = Node3D.new()
+	add_child(property_room)
+	property_room.position = Vector3(0,2000,0)
+	room_box(property_room,Vector3(0,-0.15,0),Vector3(8,0.3,8),Color(0.48,0.34,0.22))
+	for x in [-4.0,4.0]:
+		room_box(property_room,Vector3(x,1.5,0),Vector3(0.2,3,8),Color(0.85,0.82,0.76))
+	for z in [-4.0,4.0]:
+		room_box(property_room,Vector3(0,1.5,z),Vector3(8,3,0.2),Color(0.85,0.82,0.76))
+	room_box(property_room,Vector3(-2.5,0.35,-2.5),Vector3(1.8,0.7,2.2),Color(0.35,0.48,0.65))
+	room_box(property_room,Vector3(2.4,0.45,-2.5),Vector3(1.5,0.9,0.8),Color(0.4,0.26,0.15))
+	var lamp = OmniLight3D.new()
+	lamp.position = Vector3(0,2.8,0)
+	lamp.omni_range = 12.0
+	lamp.light_energy = 2.0
+	property_room.add_child(lamp)
+	inside_property = true
+	walker.global_position = property_room.global_position+Vector3(0,0.2,2)
+	walker.velocity = Vector3.ZERO
