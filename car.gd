@@ -1,5 +1,6 @@
 extends VehicleBody3D
 var held = {}
+var exploration_mode = false
 var imported_wheels: Array[Node3D] = []
 var wheel_rest = {}
 var wheel_spin = 0.0
@@ -53,6 +54,14 @@ func _ready():
 	speed_label.position = Vector2(24,24)
 	speed_label.add_theme_font_size_override("font_size",32)
 	layer.add_child(speed_label)
+	var explore = Button.new()
+	explore.text = "Keşif: Kapalı"
+	explore.position = Vector2(24,70)
+	layer.add_child(explore)
+	explore.pressed.connect(func():
+		exploration_mode = not exploration_mode
+		explore.text = "Keşif: Açık" if exploration_mode else "Keşif: Kapalı"
+	)
 	var controls = Control.new()
 	layer.add_child(controls)
 	controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -105,7 +114,9 @@ func _physics_process(delta):
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
 	var speed = linear_velocity.length()
 	speed_label.text = "%d km/sa" % roundi(speed*3.6)
-	engine_force = lerpf(2200.0,950.0,clampf(speed/38.0,0.0,1.0)) if gas and not stop and speed < 38.0 else 0.0
+	var limit = 48.0 if exploration_mode else 38.0
+	var power = 3400.0 if exploration_mode else 2200.0
+	engine_force = lerpf(power,950.0,clampf(speed/limit,0.0,1.0)) if gas and not stop and speed < limit else 0.0
 	if stop and not gas and speed < 0.7:
 		engine_force = -700.0
 	brake = 180.0 if stop and engine_force >= 0.0 else 0.0
