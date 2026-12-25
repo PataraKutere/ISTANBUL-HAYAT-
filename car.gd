@@ -12,9 +12,8 @@ func _ready():
 	var model_path = "res://assets/vehicles/sedan.glb"
 	if ResourceLoader.exists(model_path):
 		var model = load(model_path).instantiate()
-		model.scale = Vector3.ONE
-		model.position.y = -0.1
 		add_child(model)
+		preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.1)
 	var body = MeshInstance3D.new()
 	var mesh = BoxMesh.new()
 	mesh.size = box.size
