@@ -2,8 +2,8 @@ import json, math, time, urllib.request, urllib.parse
 from pathlib import Path
 
 def main():
-    n = 51
-    points = [(40.974 + y * .014/(n-1), 29.154 + x * .020/(n-1)) for y in range(n) for x in range(n)]
+    n = 81
+    points = [(40.970 + y * .022/(n-1), 29.148 + x * .032/(n-1)) for y in range(n) for x in range(n)]
     values = []
     for start in range(0, len(points), 100):
         batch = points[start:start+100]
@@ -20,7 +20,7 @@ def main():
     assert max(values)-min(values)>5
     path = Path("data/elevation.json")
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({"source":"SRTMGL1 v3 via Open Topo Data","bounds":[40.974,29.154,40.988,29.174],"size":n,"elevation":values}))
+    path.write_text(json.dumps({"source":"SRTMGL1 v3 via Open Topo Data","bounds":[40.970,29.148,40.992,29.180],"size":n,"elevation":values}))
     print("Validated elevation samples:",len(values))
 
 if __name__ == "__main__":
