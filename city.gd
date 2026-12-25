@@ -21,6 +21,11 @@ var spawn_ready = false
 var career: Node
 var daylight: DirectionalLight3D
 var city_clock: float = 9.0
+var city_environment: Environment
+var weather_clock = 0.0
+var rain_amount = 0.0
+var weather_target = 0.0
+var weather_label: Label
 var walker: CharacterBody3D
 var on_foot = false
 var exit_button: Button
@@ -43,11 +48,21 @@ func _process(_delta):
 				save.set_value("parking","heading",player.rotation.y)
 				save.save("user://career.cfg")
 	update_pedestrians(_delta)
+	weather_clock += _delta
+	if weather_clock > 180.0:
+		weather_clock = 0.0
+		weather_target = 0.65 if weather_target < 0.1 else 0.0
+	rain_amount = move_toward(rain_amount,weather_target,_delta*0.025)
+	if is_instance_valid(city_environment):
+		city_environment.fog_enabled = rain_amount > 0.05
+		city_environment.fog_density = rain_amount*0.012
+	if is_instance_valid(weather_label):
+		weather_label.text = "%02d:%02d | %s" % [int(city_clock),int(fmod(city_clock,1.0)*60.0),"Sisli" if rain_amount>0.1 else "Açık"]
 	if is_instance_valid(daylight):
 		city_clock = fposmod(city_clock+_delta/60.0,24.0)
 		var sun_height = sin((city_clock-6.0)*PI/12.0)
 		daylight.rotation_degrees.x = -sun_height*75.0
-		daylight.light_energy = maxf(0.0,sun_height)*1.15
+		daylight.light_energy = maxf(0.0,sun_height)*1.15*(1.0-rain_amount*0.6)
 		daylight.shadow_enabled = sun_height>0.12
 		if is_instance_valid(player):
 			for lamp in get_tree().get_nodes_in_group("street_lights"):
@@ -136,6 +151,7 @@ func _ready():
 	env.ambient_light_color = Color(0.75,0.81,0.9)
 	env.ambient_light_energy = 0.45
 	world.environment = env
+	city_environment = env
 	add_child(world)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-30,0)
@@ -191,12 +207,16 @@ func _ready():
 	var traffic = preload("res://traffic.gd").new()
 	add_child(traffic)
 	traffic.setup(data.roads,terrain)
+	traffic.focus = player
 	setup_pedestrians(data.roads)
 	career = preload("res://career.gd").new()
 	add_child(career)
 	career.setup(data.roads,terrain,self)
 	var layer = CanvasLayer.new()
 	add_child(layer)
+	weather_label = Label.new()
+	weather_label.position = Vector2(220,240)
+	layer.add_child(weather_label)
 	exit_button = Button.new()
 	exit_button.text = "Araçtan in"
 	exit_button.position = Vector2(24,156)
