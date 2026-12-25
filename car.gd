@@ -120,10 +120,15 @@ func _physics_process(delta):
 	var stop = Input.is_physical_key_pressed(KEY_S) or held.get("Fren",false)
 	var left = Input.is_physical_key_pressed(KEY_A) or held.get("Sol",false)
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
-	var speed = linear_velocity.length()
+	var horizontal = Vector3(linear_velocity.x,0,linear_velocity.z)
+	var speed = horizontal.length()
 	speed_label.text = "%d km/sa" % roundi(speed*3.6)
 	var limit = 48.0 if exploration_mode else 38.0
 	var power = 4800.0 if exploration_mode else 3600.0
+	if speed > limit:
+		var capped = horizontal.normalized()*limit
+		linear_velocity = Vector3(capped.x,linear_velocity.y,capped.z)
+		speed = limit
 	engine_force = lerpf(power,950.0,clampf(speed/limit,0.0,1.0)) if gas and not stop and speed < limit else 0.0
 	if stop and not gas and speed < 0.7:
 		engine_force = -700.0
