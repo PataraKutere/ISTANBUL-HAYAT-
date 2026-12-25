@@ -23,6 +23,10 @@ var stations: Array[Vector3] = []
 var city_ref: Node3D
 var mission_prop: Node3D
 var passenger_onboard = false
+var route_stops: Array[Vector3] = []
+var stop_index: int = 0
+var stop_dwell: float = 0.0
+var last_tick_ms: int = 0
 func setup(roads, terrain, city):
 	city_ref = city
 	for road in roads:
@@ -138,12 +142,35 @@ func start_job(title: String, origin: Vector3):
 	if destination.distance_to(pickup)<50: return
 	kind = title
 	reward = roundi(50+pickup.distance_to(destination)*float({"Kurye":0.4,"Yük":0.7,"Taksi":0.55,"Polis":0.65,"Ambulans":0.8,"Minibüs":0.65,"Otobüs":0.75}.get(title,0.5)))
+	route_stops.clear()
+	stop_index = 0
+	stop_dwell = 0.0
+	if kind in ["Minibüs","Otobüs"]:
+		var count = 3 if kind == "Minibüs" else 5
+		var previous = pickup
+		for i in range(1,count):
+			var ideal = pickup.lerp(destination,float(i)/count)
+			var closest = INF
+			var chosen = previous
+			for p in points:
+				if p.distance_to(previous)<40.0 or p.distance_to(destination)<40.0 or p.distance_to(pickup)<40.0 or route_stops.has(p): continue
+				if p.distance_to(ideal)<closest:
+					closest = p.distance_to(ideal)
+					chosen = p
+			if closest < INF:
+				route_stops.append(chosen)
+				previous = chosen
+		route_stops.append(destination)
+		reward += route_stops.size()*35
 	phase = 1
 	marker.position = pickup
 	marker.visible = true
 	spawn_mission_prop()
 	update_status()
 func tick(position: Vector3, speed: float):
+	var now = Time.get_ticks_msec()
+	var dt = clampf(float(now-last_tick_ms)/1000.0,0.0,0.2)
+	last_tick_ms = now
 	if has_last_position and speed > 2.0:
 		var distance_traveled = position.distance_to(last_position)
 		if distance_traveled < 10.0: fuel = maxf(0.0,fuel-distance_traveled*0.003)
@@ -157,6 +184,12 @@ func tick(position: Vector3, speed: float):
 	var angle = atan2(target.x-position.x,-(target.z-position.z))
 	bearing = ["K","KD","D","GD","G","GB","B","KB"][posmod(roundi(angle/(PI/4.0)),8)]
 	if distance<5.0 and speed<1.5:
+		if not route_stops.is_empty():
+			stop_dwell += dt
+			if stop_dwell < 2.0:
+				update_status(distance)
+				return
+		stop_dwell = 0.0
 		if phase == 1:
 			phase = 2
 			passenger_onboard = kind in ["Taksi","Ambulans","Minibüs","Otobüs"]
@@ -166,8 +199,15 @@ func tick(position: Vector3, speed: float):
 					mission_prop.position = Vector3(0,0.8,-1.2)
 				else:
 					mission_prop.visible = false
+			if not route_stops.is_empty(): destination = route_stops[0]
 			marker.position = destination
 		else:
+			if not route_stops.is_empty() and stop_index+1 < route_stops.size():
+				stop_index += 1
+				destination = route_stops[stop_index]
+				marker.position = destination
+				update_status(position.distance_to(destination))
+				return
 			balance += reward
 			completed += 1
 			experience += 25
@@ -186,6 +226,8 @@ func tick(position: Vector3, speed: float):
 			save.set_value("career","total_earned",total_earned)
 			save.set_value("career","fuel",fuel)
 			save.save("user://career.cfg")
+	else:
+		stop_dwell = 0.0
 	update_status(distance)
 func update_status(distance: float = 0.0):
 	status.text = "Bakiye: %d TL | Görev: %d | Seviye: %d" % [balance,completed,1+floori(experience/100.0)]
@@ -194,6 +236,9 @@ func update_status(distance: float = 0.0):
 	if phase != 0:
 		status.text += "\n%s: %s | %d m | %d TL" % [kind,mission_instruction(),roundi(distance),reward]
 		status.text += " | Yön: " + bearing
+		if not route_stops.is_empty():
+			status.text += " | Durak %d/%d" % [0 if phase == 1 else stop_index+1,route_stops.size()]
+			if stop_dwell > 0.0: status.text += " | Yolcu işlemi..."
 
 func mission_instruction() -> String:
 	var stages = {"Kurye":["Paketi al","Paketi teslim et"],"Yük":["Yükleme noktasına git","Yükü boşalt"],"Taksi":["Yolcuyu al","Yolcuyu bırak"],"Polis":["İhbar noktasına git","Kontrol noktasına dön"],"Ambulans":["Hasta alım noktasına git","Hastaneye ulaş"],"Minibüs":["İlk durağa git","Sonraki durağa git"],"Otobüs":["İlk durağa git","Sonraki durağa git"]}
