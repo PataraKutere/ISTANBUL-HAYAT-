@@ -31,6 +31,8 @@ var property_menu_open = false
 var minimap_camera: Camera3D
 var minimap_target: Label
 var minimap_view: SubViewport
+var route_mesh: MeshInstance3D
+var route_clock = 0.0
 var ambience: AudioStreamPlayer
 var walker: CharacterBody3D
 var on_foot = false
@@ -59,6 +61,10 @@ func _process(_delta):
 		minimap_camera.global_position = focus.global_position+Vector3.UP*220.0
 		if is_instance_valid(minimap_target) and is_instance_valid(career):
 			minimap_target.text = "K ↑ | Serbest sürüş" if career.phase == 0 else "K ↑ | %s %d m" % [career.bearing,roundi(focus.global_position.distance_to(career.pickup if career.phase == 1 else career.destination))]
+	route_clock += _delta
+	if route_clock >= 0.5:
+		route_clock = 0.0
+		refresh_route_indicator()
 	weather_clock += _delta
 	if weather_clock > 180.0:
 		weather_clock = 0.0
@@ -328,6 +334,12 @@ func _ready():
 		camera_zoom = 1.5 if camera_zoom == 1.0 else (0.65 if camera_zoom == 1.5 else 1.0)
 		camera_button.text = "Kamera: "+("Uzak" if camera_zoom == 1.5 else ("Yakın" if camera_zoom == 0.65 else "Normal"))
 	)
+	route_mesh = MeshInstance3D.new()
+	var route_material = StandardMaterial3D.new()
+	route_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	route_material.albedo_color = Color(0.1,0.85,1.0)
+	route_mesh.material_override = route_material
+	add_child(route_mesh)
 	var map_panel = VBoxContainer.new()
 	map_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	map_panel.offset_left = -210
@@ -1109,3 +1121,21 @@ func buy_gallery_vehicle():
 		for sign in get_tree().get_nodes_in_group("gallery_vehicle_sign"):
 			if sign.get_meta("slot",0)==1:
 				sign.text = "SUV - Satın alındı"
+
+func refresh_route_indicator():
+	if not is_instance_valid(route_mesh) or not is_instance_valid(career) or not is_instance_valid(player): return
+	route_mesh.visible = career.phase != 0 and not inside_property
+	if not route_mesh.visible: return
+	var origin = walker.global_position if on_foot else player.global_position
+	var target: Vector3 = career.pickup if career.phase == 1 else career.destination
+	var line = ImmediateMesh.new()
+	line.surface_begin(Mesh.PRIMITIVE_LINES)
+	for i in range(32):
+		var a = origin.lerp(target,float(i)/32.0)
+		var b = origin.lerp(target,float(i+1)/32.0)
+		a.y = terrain.height(a.x,a.z)+1.0
+		b.y = terrain.height(b.x,b.z)+1.0
+		line.surface_add_vertex(a)
+		line.surface_add_vertex(b)
+	line.surface_end()
+	route_mesh.mesh = line
