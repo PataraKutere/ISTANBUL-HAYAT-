@@ -143,7 +143,12 @@ func tick(position: Vector3, speed: float):
 	if distance<5.0 and speed<1.5:
 		if phase == 1:
 			phase = 2
-			if is_instance_valid(mission_prop): mission_prop.visible = false
+			if is_instance_valid(mission_prop):
+				if is_instance_valid(city_ref) and kind in ["Kurye","Yük"]:
+					mission_prop.reparent(city_ref.player,false)
+					mission_prop.position = Vector3(0,0.8,-1.2)
+				else:
+					mission_prop.visible = false
 			marker.position = destination
 		else:
 			balance += reward
