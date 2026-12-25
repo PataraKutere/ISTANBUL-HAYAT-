@@ -26,6 +26,7 @@ var weather_clock = 0.0
 var rain_amount = 0.0
 var weather_target = 0.0
 var weather_label: Label
+var ambience: AudioStreamPlayer
 var walker: CharacterBody3D
 var on_foot = false
 var exit_button: Button
@@ -53,6 +54,8 @@ func _process(_delta):
 		weather_clock = 0.0
 		weather_target = 0.65 if weather_target < 0.1 else 0.0
 	rain_amount = move_toward(rain_amount,weather_target,_delta*0.025)
+	if is_instance_valid(ambience):
+		ambience.volume_db = -45.0 if inside_property else lerpf(-30.0,-20.0,rain_amount)
 	if is_instance_valid(city_environment):
 		city_environment.fog_enabled = rain_amount > 0.05
 		city_environment.fog_density = rain_amount*0.012
@@ -214,6 +217,25 @@ func _ready():
 	career.setup(data.roads,terrain,self)
 	var layer = CanvasLayer.new()
 	add_child(layer)
+	ambience = AudioStreamPlayer.new()
+	var ambient_wave = AudioStreamWAV.new()
+	ambient_wave.format = AudioStreamWAV.FORMAT_16_BITS
+	ambient_wave.mix_rate = 22050
+	var noise = PackedByteArray()
+	noise.resize(88200)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 34034
+	var filtered = 0.0
+	for i in range(44100):
+		filtered = lerpf(filtered,rng.randf_range(-1.0,1.0),0.035)
+		noise.encode_s16(i*2,int(filtered*6000.0*sin(PI*float(i)/44100.0)))
+	ambient_wave.data = noise
+	ambient_wave.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	ambient_wave.loop_end = 44100
+	ambience.stream = ambient_wave
+	ambience.volume_db = -30.0
+	add_child(ambience)
+	ambience.play()
 	weather_label = Label.new()
 	weather_label.position = Vector2(220,240)
 	layer.add_child(weather_label)
