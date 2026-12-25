@@ -28,6 +28,10 @@ var weather_target = 0.0
 var weather_label: Label
 var property_controls: Array[Button] = []
 var property_menu_open = false
+var hud_edit = false
+var hud_drag: Button
+var hud_drag_offset = Vector2.ZERO
+var editable_buttons: Array[Button] = []
 var minimap_camera: Camera3D
 var minimap_target: Label
 var minimap_view: SubViewport
@@ -346,6 +350,29 @@ func _ready():
 	route_material.albedo_color = Color(0.1,0.85,1.0)
 	route_mesh.material_override = route_material
 	add_child(route_mesh)
+	for control in layer.get_children():
+		if control is Button:
+			editable_buttons.append(control)
+			control.name = "HUD_"+str(editable_buttons.size())
+			var settings = ConfigFile.new()
+			settings.load("user://settings.cfg")
+			control.position = settings.get_value("layout",str(control.name),control.position)
+			control.gui_input.connect(func(event): edit_hud_input(control,event))
+	var edit_button = Button.new()
+	edit_button.text = "Tuş düzeni"
+	edit_button.position = Vector2(24,68)
+	edit_button.theme = hud_theme
+	layer.add_child(edit_button)
+	edit_button.pressed.connect(func():
+		hud_edit = not hud_edit
+		edit_button.text = "Düzeni kaydet" if hud_edit else "Tuş düzeni"
+		for control in editable_buttons: control.mouse_filter = Control.MOUSE_FILTER_STOP
+		if not hud_edit:
+			var settings = ConfigFile.new()
+			settings.load("user://settings.cfg")
+			for control in editable_buttons: settings.set_value("layout",str(control.name),control.position)
+			settings.save("user://settings.cfg")
+	)
 	var map_panel = VBoxContainer.new()
 	map_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	map_panel.offset_left = -210
@@ -1264,3 +1291,16 @@ func build_navigation_graph(roads):
 				else:
 					road_graph.connect_points(previous,current,direction not in ["yes","1","true"])
 			previous = current
+
+func edit_hud_input(control: Button,event: InputEvent):
+	if not hud_edit: return
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		if event.pressed:
+			hud_drag = control
+		else:
+			hud_drag = null
+		control.accept_event()
+	elif (event is InputEventScreenDrag or event is InputEventMouseMotion) and hud_drag == control:
+		var limit = (get_viewport().get_visible_rect().size-control.size).max(Vector2.ZERO)
+		control.position = (control.position+event.relative).clamp(Vector2.ZERO,limit)
+		control.accept_event()
