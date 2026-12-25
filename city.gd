@@ -1,5 +1,11 @@
 extends Node3D
+var terrain = preload("res://terrain.gd").new()
 func _ready():
+	add_child(terrain)
+	if not terrain.load_grid():
+		push_error("Missing SRTM terrain")
+		return
+	terrain.build()
 	var file = FileAccess.open("res://data/kayisdagi.json", FileAccess.READ)
 	if file == null:
 		push_error("Missing real OSM data")
@@ -22,7 +28,7 @@ func _ready():
 			var d = (b-a).normalized().cross(Vector3.UP)*width*0.5
 			if a.distance_to(b)<0.01: continue
 			for v in [a-d,b-d,b+d,a-d,b+d,a+d]:
-				mesh.surface_add_vertex(v)
+				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 	# Fill shared road nodes with junction fans.
 	var junctions = {}
 	for road in data.roads:
@@ -38,7 +44,7 @@ func _ready():
 			var a = TAU*j/12.0
 			var b = TAU*(j+1)/12.0
 			for v in [center,center+Vector3(cos(a),0,sin(a))*radius,center+Vector3(cos(b),0,sin(b))*radius]:
-				mesh.surface_add_vertex(v)
+				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 	mesh.surface_end()
 	var instance = MeshInstance3D.new()
 	instance.mesh = mesh
@@ -63,7 +69,7 @@ func _ready():
 				var outer = n*(half_width+1.5)*side
 				for v in [a+inner,b+inner,b+outer,a+inner,b+outer,a+outer]:
 					sidewalk.surface_set_normal(Vector3.UP)
-					sidewalk.surface_add_vertex(v)
+					sidewalk.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 	sidewalk.surface_end()
 	var pavement_instance = MeshInstance3D.new()
 	pavement_instance.mesh = sidewalk
@@ -82,24 +88,18 @@ func _ready():
 			var u = Vector3.UP*h
 			for v in [a,b,b+u,a,b+u,a+u]:
 				walls.surface_set_normal((b-a).cross(Vector3.UP).normalized())
-				walls.surface_add_vertex(v)
+				walls.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 		var polygon = PackedVector2Array()
 		for i in range(p.size()-1):
 			polygon.append(Vector2(p[i][0],p[i][1]))
 		var indices = Geometry2D.triangulate_polygon(polygon)
 		for i in indices:
 			walls.surface_set_normal(Vector3.UP)
-			walls.surface_add_vertex(Vector3(polygon[i].x,h,polygon[i].y))
+			walls.surface_add_vertex(Vector3(polygon[i].x,h+terrain.height(polygon[i].x,polygon[i].y),polygon[i].y))
 	walls.surface_end()
 	var buildings = MeshInstance3D.new()
 	buildings.mesh = walls
 	add_child(buildings)
-	var ground = MeshInstance3D.new()
-	var plane = PlaneMesh.new()
-	plane.size = Vector2(3000,3000)
-	ground.mesh = plane
-	add_child(ground)
-	ground.create_trimesh_collision()
 	buildings.create_trimesh_collision()
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-30,0)
@@ -113,7 +113,7 @@ func _ready():
 	for road in data.roads:
 		if road.tags.get("highway","") in ["residential","tertiary","secondary"]:
 			var p = road.points[0]
-			car.position = Vector3(p[0],1.0,p[1])
+			car.position = Vector3(p[0],terrain.height(p[0],p[1])+1.0,p[1])
 			break
 	add_child(car)
 	camera.reparent(car)
@@ -122,7 +122,7 @@ func _ready():
 	
 	var traffic = preload("res://traffic.gd").new()
 	add_child(traffic)
-	traffic.setup(data.roads)
+	traffic.setup(data.roads,terrain)
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
 	add_child(label)
