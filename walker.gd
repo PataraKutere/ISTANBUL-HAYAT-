@@ -1,5 +1,8 @@
 extends CharacterBody3D
 var held = {}
+var stick = Vector2.ZERO
+var touch_id = -1
+var stick_origin = Vector2.ZERO
 var visual: Node3D
 var animation: AnimationPlayer
 var clip: String = ""
@@ -26,7 +29,7 @@ func _ready():
 					break
 	controls = CanvasLayer.new()
 	add_child(controls)
-	for spec in [["Sol","◀",0,1],["Sağ","▶",2,1],["İleri","▲",1,0],["Geri","▼",1,2]]:
+	for spec in []:
 		var button = TouchScreenButton.new()
 		var shape = RectangleShape2D.new()
 		shape.size = Vector2(62,62)
@@ -51,6 +54,8 @@ func _ready():
 func _physics_process(delta):
 	var x = float(Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false))-float(Input.is_physical_key_pressed(KEY_A) or held.get("Sol",false))
 	var z = float(Input.is_physical_key_pressed(KEY_W) or held.get("İleri",false))-float(Input.is_physical_key_pressed(KEY_S) or held.get("Geri",false))
+	x = clampf(x+stick.x,-1,1)
+	z = clampf(z-stick.y,-1,1)
 	var camera = get_viewport().get_camera_3d()
 	var forward = -camera.global_transform.basis.z if camera else Vector3.FORWARD
 	forward.y = 0
@@ -65,3 +70,15 @@ func _physics_process(delta):
 		if animation and not clip.is_empty() and not animation.is_playing(): animation.play(clip)
 	elif animation:
 		animation.pause()
+
+func _input(event):
+	if event is InputEventScreenTouch:
+		if event.pressed and touch_id == -1 and event.position.x < get_viewport().get_visible_rect().size.x*0.4 and event.position.y > get_viewport().get_visible_rect().size.y*0.55:
+			touch_id = event.index
+			stick_origin = event.position
+			stick = Vector2.ZERO
+		elif not event.pressed and event.index == touch_id:
+			touch_id = -1
+			stick = Vector2.ZERO
+	elif event is InputEventScreenDrag and event.index == touch_id:
+		stick = ((event.position-stick_origin)/70.0).limit_length()
