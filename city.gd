@@ -225,13 +225,27 @@ func build_chunk(records):
 		for i in range(p.size()-1):
 			polygon.append(Vector2(p[i][0],p[i][1]))
 		var indices = Geometry2D.triangulate_polygon(polygon)
+		var pitched = polygon.size() == 4 and h <= 15.0 and indices.size() == 6
+		if pitched:
+			var center = (polygon[0]+polygon[1]+polygon[2]+polygon[3])*0.25
+			var peak = Vector3(center.x,h+1.5+terrain.height(center.x,center.y),center.y)
+			for edge in range(4):
+				var a = polygon[edge]
+				var b = polygon[(edge+1)%4]
+				var va = Vector3(a.x,h+0.04+terrain.height(a.x,a.y),a.y)
+				var vb = Vector3(b.x,h+0.04+terrain.height(b.x,b.y),b.y)
+				for v in [va,vb,peak]:
+					roofs.set_normal((peak-va).cross(vb-va).normalized())
+					roofs.add_vertex(v)
+					roof_count += 1
 		for i in indices:
 			walls.surface_set_color(tint)
 			walls.surface_set_normal(Vector3.UP)
 			walls.surface_add_vertex(Vector3(polygon[i].x,h+terrain.height(polygon[i].x,polygon[i].y),polygon[i].y))
-			roofs.set_normal(Vector3.UP)
-			roofs.add_vertex(Vector3(polygon[i].x,h+0.04+terrain.height(polygon[i].x,polygon[i].y),polygon[i].y))
-			roof_count += 1
+			if not pitched:
+				roofs.set_normal(Vector3.UP)
+				roofs.add_vertex(Vector3(polygon[i].x,h+0.04+terrain.height(polygon[i].x,polygon[i].y),polygon[i].y))
+				roof_count += 1
 	walls.surface_end()
 	var buildings = MeshInstance3D.new()
 	buildings.mesh = walls
