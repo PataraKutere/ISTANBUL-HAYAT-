@@ -7,7 +7,7 @@ func run_test():
 	var ground = StaticBody3D.new()
 	var collision = CollisionShape3D.new()
 	var box = BoxShape3D.new()
-	box.size = Vector3(100,1,100)
+	box.size = Vector3(500,1,500)
 	collision.shape = box
 	ground.add_child(collision)
 	ground.position.y = -0.5
@@ -30,5 +30,31 @@ func run_test():
 		push_error("Vehicle movement failed")
 		quit(1)
 		return
-	print("Vehicle movement test passed")
+	var before_brake = car.linear_velocity.length()
+	car.held["Gaz"] = false
+	car.held["Fren"] = true
+	for i in range(30):
+		await physics_frame
+	if car.linear_velocity.length() >= before_brake:
+		push_error("Brake failed to reduce speed")
+		quit(1)
+		return
+	car.held["Fren"] = false
+	car.held["Sol"] = true
+	for i in range(30):
+		await physics_frame
+	if absf(car.steering) < 0.05:
+		push_error("Steering input failed")
+		quit(1)
+		return
+	car.held["Sol"] = false
+	car.exploration_mode = true
+	car.held["Gaz"] = true
+	await physics_frame
+	await physics_frame
+	if car.engine_force <= 2200.0:
+		push_error("Exploration power failed")
+		quit(1)
+		return
+	print("Vehicle movement, brake, steering and exploration tests passed")
 	quit(0)
