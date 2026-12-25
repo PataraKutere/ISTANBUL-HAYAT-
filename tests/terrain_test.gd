@@ -17,7 +17,7 @@ func run():
 		q.hit_back_faces = true
 		var hit = root.world_3d.direct_space_state.intersect_ray(q)
 		if hit.is_empty() or absf(hit.position.y-h)>5.0:
-			push_error("Terrain collision mismatch")
+			push_error("Terrain collision mismatch at %s expected %s hit %s" % [p,h,hit])
 			quit(1)
 			return
 	print("SRTM terrain collision regression passed")
