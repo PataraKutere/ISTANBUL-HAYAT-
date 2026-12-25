@@ -375,6 +375,49 @@ func _ready():
 	map_toggle.theme = hud_theme
 	map_panel.add_child(map_toggle)
 	map_toggle.pressed.connect(func(): map_container.visible = not map_container.visible)
+	var start_layer = CanvasLayer.new()
+	start_layer.layer = 20
+	start_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(start_layer)
+	var backdrop = ColorRect.new()
+	backdrop.color = Color(0.025,0.05,0.08,0.97)
+	start_layer.add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center = CenterContainer.new()
+	backdrop.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var menu = VBoxContainer.new()
+	menu.add_theme_constant_override("separation",16)
+	center.add_child(menu)
+	var heading = Label.new()
+	heading.text = "İSTANBUL HAYAT"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size",36)
+	menu.add_child(heading)
+	var subtitle = Label.new()
+	subtitle.text = "Kayışdağı • Açık dünya yaşam simülasyonu"
+	menu.add_child(subtitle)
+	var play = Button.new()
+	play.text = "Şehre gir / Devam et"
+	play.theme = hud_theme
+	play.custom_minimum_size = Vector2(300,58)
+	menu.add_child(play)
+	play.pressed.connect(func():
+		start_layer.hide()
+		get_tree().paused = false
+	)
+	var quality = Button.new()
+	quality.text = "Gölgeler: Açık"
+	quality.theme = hud_theme
+	menu.add_child(quality)
+	quality.pressed.connect(func():
+		daylight.directional_shadow_max_distance = 40.0 if daylight.directional_shadow_max_distance > 40.0 else 110.0
+		quality.text = "Grafik: Performans" if daylight.directional_shadow_max_distance == 40.0 else "Grafik: Kalite"
+	)
+	if DisplayServer.get_name() == "headless":
+		start_layer.hide()
+	else:
+		get_tree().paused = true
 	var menu_button = Button.new()
 	menu_button.text = "Duraklat"
 	menu_button.theme = hud_theme
