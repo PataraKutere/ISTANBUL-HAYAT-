@@ -98,6 +98,7 @@ jobs:
       - name: Vehicle physics regression
         run: |
           set -o pipefail
+          mkdir -p build
           godot --headless --path . --script res://tests/vehicle_test.gd 2>&1 | tee build/vehicle-test.log
       - name: Upload vehicle measurements
         if: always()
@@ -128,7 +129,7 @@ jobs:
           path: build/
       - name: Publish verified APK
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.APK_RELEASE_TOKEN || github.token }}
         run: |
           tag="android-${GITHUB_SHA:0:7}"
           signing_note="Temporary debug signature: uninstall may be required before updating."
