@@ -7,6 +7,8 @@ var visual: Node3D
 var animation: AnimationPlayer
 var clip: String = ""
 var controls: CanvasLayer
+var joystick_right = false
+var joystick_radius = 70.0
 func _ready():
 	var collider = CollisionShape3D.new()
 	var capsule = CapsuleShape3D.new()
@@ -30,14 +32,20 @@ func _ready():
 	controls = CanvasLayer.new()
 	add_child(controls)
 	var ring = Panel.new()
-	ring.size = Vector2(140,140)
+	var settings = ConfigFile.new()
+	settings.load("user://settings.cfg")
+	joystick_right = bool(settings.get_value("hud","joystick_right",false))
+	joystick_radius = 85.0 if bool(settings.get_value("hud","large_controls",false)) else 70.0
+	ring.size = Vector2.ONE*joystick_radius*2.0
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style = StyleBoxFlat.new()
 	style.bg_color = Color(0.1,0.1,0.1,0.35)
-	style.set_corner_radius_all(70)
+	style.set_corner_radius_all(int(joystick_radius))
 	ring.add_theme_stylebox_override("panel",style)
 	controls.add_child(ring)
-	var layout = func(): ring.position = Vector2(24,get_viewport().get_visible_rect().size.y-164)
+	var layout = func():
+		var screen = get_viewport().get_visible_rect().size
+		ring.position = Vector2(screen.x-ring.size.x-24 if joystick_right else 24,screen.y-ring.size.y-24)
 	get_viewport().size_changed.connect(layout)
 	layout.call()
 func _physics_process(delta):
@@ -63,7 +71,7 @@ func _physics_process(delta):
 
 func _input(event):
 	if event is InputEventScreenTouch:
-		if event.pressed and touch_id == -1 and event.position.x < get_viewport().get_visible_rect().size.x*0.4 and event.position.y > get_viewport().get_visible_rect().size.y*0.55:
+		if event.pressed and touch_id == -1 and (event.position.x > get_viewport().get_visible_rect().size.x*0.6 if joystick_right else event.position.x < get_viewport().get_visible_rect().size.x*0.4) and event.position.y > get_viewport().get_visible_rect().size.y*0.55:
 			touch_id = event.index
 			stick_origin = event.position
 			stick = Vector2.ZERO
@@ -71,5 +79,5 @@ func _input(event):
 			touch_id = -1
 			stick = Vector2.ZERO
 	elif event is InputEventScreenDrag and event.index == touch_id:
-		stick = ((event.position-stick_origin)/70.0).limit_length()
+		stick = ((event.position-stick_origin)/joystick_radius).limit_length()
 		if stick.length() < 0.12: stick = Vector2.ZERO
