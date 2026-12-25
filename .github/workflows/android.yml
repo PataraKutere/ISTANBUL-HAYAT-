@@ -71,6 +71,8 @@ jobs:
         run: godot --headless --path . --script res://tests/vehicle_test.gd
       - name: SRTM terrain physics regression
         run: godot --headless --path . --script res://tests/terrain_test.gd
+      - name: Traffic signal regression
+        run: godot --headless --path . --script res://tests/traffic_test.gd
       - name: Export APK
         run: |
           ls -l ~/.local/share/godot/export_templates/4.7.stable/android*.apk
