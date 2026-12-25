@@ -96,6 +96,12 @@ jobs:
           curl -fL --retry 4 https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/tree_oak.glb -o assets/environment/tree_oak.glb
           python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/tree_oak.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="b136723ada4b5574b71f727120ab21fa579bf2fb"'
           echo "Kenney Nature Kit CC0 https://kenney.nl/assets/nature-kit" > assets/environment/LICENSE.txt
+      - name: Fetch licensed animated pedestrian
+        run: |
+          mkdir -p assets/people
+          curl -fL --retry 5 --retry-all-errors https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb -o assets/people/pedestrian.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/people/pedestrian.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="8586c4e6a59bf8ef585c2a685c50a80d28503216"'
+          printf '%s\n' 'Cesium Man, copyright 2017 Cesium, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/' 'Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan' 'Cesium logo subject to separate trademark terms.' > assets/people/LICENSE.txt
       - name: Import and smoke test
         run: |
           godot --headless --editor --path . --import
