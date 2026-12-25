@@ -22,6 +22,7 @@ var bearing: String = ""
 var stations: Array[Vector3] = []
 var city_ref: Node3D
 var mission_prop: Node3D
+var passenger_onboard = false
 func setup(roads, terrain, city):
 	city_ref = city
 	for road in roads:
@@ -143,6 +144,7 @@ func tick(position: Vector3, speed: float):
 	if distance<5.0 and speed<1.5:
 		if phase == 1:
 			phase = 2
+			passenger_onboard = kind in ["Taksi","Ambulans"]
 			if is_instance_valid(mission_prop):
 				if is_instance_valid(city_ref) and kind in ["Kurye","Yük"]:
 					mission_prop.reparent(city_ref.player,false)
@@ -157,6 +159,7 @@ func tick(position: Vector3, speed: float):
 			career_counts[kind] = int(career_counts.get(kind,0))+1
 			total_earned += reward
 			phase = 0
+			passenger_onboard = false
 			marker.visible = false
 			if is_instance_valid(mission_prop): mission_prop.queue_free()
 			var save = ConfigFile.new()
@@ -172,6 +175,7 @@ func tick(position: Vector3, speed: float):
 func update_status(distance: float = 0.0):
 	status.text = "Bakiye: %d TL | Görev: %d | Seviye: %d" % [balance,completed,1+floori(experience/100.0)]
 	status.text += " | Yakıt: %d%%" % roundi(fuel)
+	if passenger_onboard: status.text += " | Yolcu araçta"
 	if phase != 0:
 		status.text += "\n%s: %s | %d m | %d TL" % [kind,mission_instruction(),roundi(distance),reward]
 		status.text += " | Yön: " + bearing
