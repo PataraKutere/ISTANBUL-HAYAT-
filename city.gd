@@ -1056,6 +1056,7 @@ func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], co
 	inst.material_override = mat
 	inst.visibility_range_begin = near
 	inst.visibility_range_end = distance
+		inst.lod_bias = 0.65
 	inst.visibility_range_end_margin = 15.0
 	parent.add_child(inst)
 
@@ -1099,7 +1100,8 @@ func add_environment_model(parent: Node3D, name: String, points: Array[Vector3],
 		for i in range(points.size()):
 			var p = points[i]
 			var angle = float(posmod(floori(p.x*13+p.z*7),360))*PI/180.0
-			var basis = Basis(Vector3.UP,angle).scaled(Vector3.ONE*scale_factor)
+			var variation = 0.85+float(posmod(floori(p.x*17+p.z*11),31))/100.0
+			var basis = Basis(Vector3.UP,angle).scaled(Vector3.ONE*scale_factor*variation)
 			var offset = Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
 			mm.set_instance_transform(i,Transform3D(basis,p-basis*offset)*part.pose)
 		var inst = MultiMeshInstance3D.new()
