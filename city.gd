@@ -53,6 +53,8 @@ var pedestrian_actors: Array[Node3D] = []
 var pedestrian_routes: Array = []
 var pedestrian_clock = 0.0
 var pedestrian_update_accumulator = 0.0
+var lighting_update_clock = 0.0
+var pending_chunks: Array[Vector2i] = []
 func _process(_delta):
 	if spawn_ready and is_instance_valid(career) and is_instance_valid(player):
 		parking_clock += _delta
@@ -86,8 +88,10 @@ func _process(_delta):
 		city_environment.fog_density = rain_amount*0.012
 	if is_instance_valid(weather_label):
 		weather_label.text = "%02d:%02d | %s" % [int(city_clock),int(fmod(city_clock,1.0)*60.0),"Sisli" if rain_amount>0.1 else "Açık"]
-	if is_instance_valid(daylight):
-		city_clock = fposmod(city_clock+_delta/60.0,24.0)
+	city_clock = fposmod(city_clock+_delta/60.0,24.0)
+	lighting_update_clock += _delta
+	if is_instance_valid(daylight) and lighting_update_clock >= 0.25:
+		lighting_update_clock = 0.0
 		var sun_height = sin((city_clock-6.0)*PI/12.0)
 		daylight.rotation_degrees.x = -sun_height*75.0
 		daylight.light_energy = maxf(0.0,sun_height)*1.15*(1.0-rain_amount*0.6)
@@ -129,7 +133,12 @@ func _process(_delta):
 func refresh_chunks():
 	var focus = walker if on_foot and is_instance_valid(walker) else player
 	var key = Vector2i(floori(focus.position.x/128.0),floori(focus.position.z/128.0))
-	if inside_property or key == last_chunk: return
+	if inside_property: return
+	if key == last_chunk:
+		if not pending_chunks.is_empty():
+			load_city_chunk(pending_chunks.pop_front())
+		return
+	pending_chunks.clear()
 	last_chunk = key
 	terrain.stream_around(focus.position.x,focus.position.z)
 	for old in active_road_chunks.keys():
@@ -143,10 +152,15 @@ func refresh_chunks():
 	for x in range(key.x-2,key.x+3):
 		for z in range(key.y-2,key.y+3):
 			var k = Vector2i(x,z)
-			if road_chunks.has(k) and not active_road_chunks.has(k):
-				active_road_chunks[k] = build_road_chunk(road_chunks[k])
-			if building_chunks.has(k) and not active_chunks.has(k):
-				active_chunks[k] = build_chunk(building_chunks[k])
+			if not spawn_ready or (absi(x-key.x)<=1 and absi(z-key.y)<=1):
+				load_city_chunk(k)
+			elif (road_chunks.has(k) and not active_road_chunks.has(k)) or (building_chunks.has(k) and not active_chunks.has(k)):
+				pending_chunks.append(k)
+func load_city_chunk(k: Vector2i):
+	if road_chunks.has(k) and not active_road_chunks.has(k):
+		active_road_chunks[k] = build_road_chunk(road_chunks[k])
+	if building_chunks.has(k) and not active_chunks.has(k):
+		active_chunks[k] = build_chunk(building_chunks[k])
 func _ready():
 	add_child(terrain)
 	if not terrain.load_grid():
