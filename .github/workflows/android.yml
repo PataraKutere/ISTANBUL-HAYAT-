@@ -172,14 +172,14 @@ jobs:
                       quit(1)
                       return
                   career.tick(career.pickup,0.0)
-                  if career.phase != 2:
+                  if career.phase != 2 or career.passenger_onboard != (kind in ["Taksi","Ambulans"]):
                       quit(1)
                       return
                   career.tick(career.destination,0.0)
-                  if career.phase != 0 or career.balance <= before:
+                  if career.phase != 0 or career.balance <= before or career.passenger_onboard:
                       quit(1)
                       return
-              print("Three career mission flows passed")
+              print("Five career mission flows and passenger lifecycle passed")
               quit(0)
           EOF
           timeout 60s godot --headless --path . --script /tmp/career_test.gd
