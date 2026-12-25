@@ -232,6 +232,20 @@ jobs:
                   root.add_child(model)
                   preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.8)
                   var bounds = preload("res://assets/vehicle_fit.gd").bounds(model,model)
+                  var markers: Array[Node3D] = []
+                  preload("res://assets/vehicle_fit.gd").front_markers(model,markers)
+                  print("Front marker count ",path,": ",markers.size())
+                  if not markers.is_empty():
+                      var front = Vector3.ZERO
+                      for marker in markers:
+                          front += model.to_local(marker.global_position)
+                      front /= markers.size()
+                      if (model.transform.basis*(front-bounds.get_center())).z < -0.05:
+                          push_error("Front marker faces backwards: "+path)
+                          quit(1)
+                          return
+                  else:
+                      print("WARNING: no named front markers; visual orientation unverified: ",path)
                   var fitted = model.transform*bounds
                   if absf(fitted.size.z-4.0)>0.05 or fitted.size.z<fitted.size.x:
                       push_error("Invalid longitudinal vehicle axis: "+path)
