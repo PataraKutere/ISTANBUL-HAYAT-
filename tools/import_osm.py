@@ -21,7 +21,7 @@ def main():
     p=argparse.ArgumentParser(); p.add_argument("--input"); p.add_argument("--output",default="data/kayisdagi.json"); a=p.parse_args()
     if a.input: data=json.loads(pathlib.Path(a.input).read_text())
     else:
-        query='[out:json][timeout:90];(way["highway"](40.974,29.154,40.988,29.174);way["building"](40.974,29.154,40.988,29.174););out body;>;out skel qt;'
+        query='[out:json][timeout:90];(way["highway"](40.970,29.148,40.992,29.180);way["building"](40.970,29.148,40.992,29.180););out body;>;out skel qt;'
         last_error=None
         for endpoint in ("https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"):
             try:
