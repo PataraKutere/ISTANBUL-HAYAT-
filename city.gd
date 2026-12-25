@@ -33,6 +33,11 @@ var minimap_target: Label
 var minimap_view: SubViewport
 var route_mesh: MeshInstance3D
 var route_clock = 0.0
+var road_graph = AStar3D.new()
+var road_nodes: Dictionary = {}
+var cached_route: PackedVector3Array = []
+var route_origin_id = -1
+var route_target_id = -1
 var ambience: AudioStreamPlayer
 var walker: CharacterBody3D
 var on_foot = false
@@ -140,6 +145,7 @@ func _ready():
 		push_error("Missing real OSM data")
 		return
 	var data = JSON.parse_string(file.get_as_text())
+	build_navigation_graph(data.roads)
 	for road in data.roads:
 		for i in range(road.points.size()-1):
 			var a = Vector2(road.points[i][0],road.points[i][1])
@@ -1128,14 +1134,45 @@ func refresh_route_indicator():
 	if not route_mesh.visible: return
 	var origin = walker.global_position if on_foot else player.global_position
 	var target: Vector3 = career.pickup if career.phase == 1 else career.destination
+	if road_graph.get_point_count() == 0:
+		route_mesh.visible = false
+		return
+	var start_id = road_graph.get_closest_point(Vector3(origin.x,0,origin.z))
+	var end_id = road_graph.get_closest_point(Vector3(target.x,0,target.z))
+	if start_id != route_origin_id or end_id != route_target_id:
+		cached_route = road_graph.get_point_path(start_id,end_id)
+		route_origin_id = start_id
+		route_target_id = end_id
+	if cached_route.size() < 2:
+		route_mesh.visible = false
+		return
 	var line = ImmediateMesh.new()
 	line.surface_begin(Mesh.PRIMITIVE_LINES)
-	for i in range(32):
-		var a = origin.lerp(target,float(i)/32.0)
-		var b = origin.lerp(target,float(i+1)/32.0)
+	for i in range(cached_route.size()-1):
+		var a = cached_route[i]
+		var b = cached_route[i+1]
 		a.y = terrain.height(a.x,a.z)+1.0
 		b.y = terrain.height(b.x,b.z)+1.0
 		line.surface_add_vertex(a)
 		line.surface_add_vertex(b)
 	line.surface_end()
 	route_mesh.mesh = line
+
+func build_navigation_graph(roads):
+	for road in roads:
+		if road.tags.get("highway","") in ["footway","steps","path","cycleway","pedestrian"]: continue
+		var previous = -1
+		for point in road.points:
+			var key = Vector2i(roundi(point[0]*2.0),roundi(point[1]*2.0))
+			if not road_nodes.has(key):
+				var id = road_graph.get_available_point_id()
+				road_nodes[key] = id
+				road_graph.add_point(id,Vector3(point[0],0,point[1]))
+			var current: int = road_nodes[key]
+			if previous >= 0 and previous != current:
+				var direction = str(road.tags.get("oneway","no"))
+				if direction == "-1":
+					road_graph.connect_points(current,previous,false)
+				else:
+					road_graph.connect_points(previous,current,direction not in ["yes","1","true"])
+			previous = current
