@@ -135,7 +135,7 @@ func _physics_process(delta):
 	if gas: reverse_engaged = false
 	elif stop and speed < 0.7: reverse_engaged = true
 	elif not stop: reverse_engaged = false
-	speed_label.text = "%s  %d km/sa" % ["R" if reverse_engaged else "D",roundi(speed*3.6)]
+	speed_label.text = ("GARAJ | " if indoor_mode else "") + "%s  %d km/sa" % ["R" if reverse_engaged else "D",roundi(speed*3.6)]
 	var limit = 3.0 if indoor_mode else (48.0 if exploration_mode else 38.0)
 	var power = 900.0 if indoor_mode else (4800.0 if exploration_mode else 3600.0)
 	if speed > limit:
@@ -144,7 +144,7 @@ func _physics_process(delta):
 		speed = limit
 	engine_force = lerpf(power,950.0,clampf(speed/limit,0.0,1.0)) if gas and not stop and speed < limit else 0.0
 	if stop and not gas and reverse_engaged:
-		engine_force = -1400.0 if speed < 7.0 else 0.0
+		engine_force = (-650.0 if indoor_mode else -1400.0) if speed < (3.0 if indoor_mode else 7.0) else 0.0
 	brake = 180.0 if (stop and not reverse_engaged) or (gas and signed_speed < -0.7) else (18.0 if not gas and not stop else 0.0)
 	if brake > 0.0 or not fuel_available: engine_force = 0.0
 	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.38,0.065,clampf(speed/12.0,0.0,1.0)),delta*1.4)
