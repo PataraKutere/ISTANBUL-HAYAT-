@@ -107,6 +107,28 @@ jobs:
           godot --headless --editor --path . --import
           godot --headless --path . --quit-after 5 2>&1 | tee smoke.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Missing real OSM data|Missing SRTM terrain' smoke.log
+      - name: Verify pedestrian skeleton and animation
+        run: |
+          cat > /tmp/pedestrian_test.gd <<'EOF'
+          extends SceneTree
+          func _initialize():
+              var scene = load("res://assets/people/pedestrian.glb")
+              if scene == null:
+                  quit(1)
+                  return
+              var actor = scene.instantiate()
+              root.add_child.call_deferred(actor)
+              var skeletons = actor.find_children("*","Skeleton3D",true,false)
+              var players = actor.find_children("*","AnimationPlayer",true,false)
+              var valid = false
+              for ap in players:
+                  for clip in ap.get_animation_list():
+                      if clip != "RESET" and ap.get_animation(clip).length > 0.1:
+                          valid = true
+              print("Pedestrian skeletons: ",skeletons.size()," animation players: ",players.size())
+              quit(0 if not skeletons.is_empty() and valid else 1)
+          EOF
+          godot --headless --path . --script /tmp/pedestrian_test.gd
       - name: Vehicle physics regression
         run: |
           set -o pipefail
