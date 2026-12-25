@@ -181,8 +181,11 @@ jobs:
           tag="android-${GITHUB_SHA:0:7}"
           signing_note="Temporary debug signature: uninstall may be required before updating."
           if [ "$PERSISTENT_APK_SIGNING" = "true" ]; then signing_note="Persistent signing configured."; fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" || { echo "::warning::Release tag creation denied; verified APK remains available in Actions artifacts."; exit 1; }
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" build/istanbul.apk build/SHA256SUMS --clobber
+            gh release upload "$tag" build/istanbul.apk build/SHA256SUMS build/SIGNING.txt --clobber
           else
-            gh release create "$tag" build/istanbul.apk build/SHA256SUMS --target "$GITHUB_SHA" --title "Android prototype $tag" --notes "Experimental ARM64 map and driving prototype; device QA pending. $signing_note" --prerelease
+            gh release create "$tag" build/istanbul.apk build/SHA256SUMS build/SIGNING.txt --verify-tag --target "$GITHUB_SHA" --title "Android prototype $tag" --notes "Experimental ARM64 map and driving prototype; device QA pending. $signing_note" --prerelease
           fi
