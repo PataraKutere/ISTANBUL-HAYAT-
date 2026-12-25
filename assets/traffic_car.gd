@@ -14,12 +14,11 @@ func box(size:Vector3,pos:Vector3,color:Color):
 	m.size = size
 	return part(m,pos,color)
 func _ready():
-	var model_path = "res://assets/vehicles/sedan.glb"
+	var model_path = "res://assets/vehicles/suv.glb" if get_instance_id()%2 == 0 else "res://assets/vehicles/sedan.glb"
 	if ResourceLoader.exists(model_path):
 		var model = load(model_path).instantiate()
-		model.scale = Vector3.ONE
-		model.position.y = -0.8
 		add_child(model)
+		preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.8)
 		return
 	var paint = Color(0.18,0.32,0.52)
 	box(Vector3(1.72,0.58,3.85),Vector3(0,-0.12,0),paint)
