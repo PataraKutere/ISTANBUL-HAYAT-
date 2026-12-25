@@ -7,6 +7,9 @@ var wheel_spin = 0.0
 var speed_label: Label
 func _ready():
 	mass = 1000
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0,-0.35,0)
+	angular_damp = 3.0
 	var shape = CollisionShape3D.new()
 	var box = BoxShape3D.new()
 	box.size = Vector3(1.8,0.7,4)
@@ -36,7 +39,7 @@ func _ready():
 			wheel.suspension_stiffness = 30.0
 			wheel.suspension_max_force = 6000.0
 			wheel.wheel_friction_slip = 3.0
-			wheel.use_as_traction = z < 0
+			wheel.use_as_traction = true
 			wheel.use_as_steering = z > 0
 			add_child(wheel)
 			var visual = MeshInstance3D.new()
@@ -62,6 +65,11 @@ func _ready():
 		exploration_mode = not exploration_mode
 		explore.text = "Keşif: Açık" if exploration_mode else "Keşif: Kapalı"
 	)
+	var reset = Button.new()
+	reset.text = "Aracı düzelt"
+	reset.position = Vector2(24,112)
+	layer.add_child(reset)
+	reset.pressed.connect(right_vehicle)
 	var controls = Control.new()
 	layer.add_child(controls)
 	controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -115,12 +123,17 @@ func _physics_process(delta):
 	var speed = linear_velocity.length()
 	speed_label.text = "%d km/sa" % roundi(speed*3.6)
 	var limit = 48.0 if exploration_mode else 38.0
-	var power = 3400.0 if exploration_mode else 2200.0
+	var power = 4800.0 if exploration_mode else 3600.0
 	engine_force = lerpf(power,950.0,clampf(speed/limit,0.0,1.0)) if gas and not stop and speed < limit else 0.0
 	if stop and not gas and speed < 0.7:
 		engine_force = -700.0
 	brake = 180.0 if stop and engine_force >= 0.0 else 0.0
-	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.45,0.12,clampf(linear_velocity.length()/25.0,0.0,1.0)),delta*2)
+	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.38,0.065,clampf(speed/12.0,0.0,1.0)),delta*1.4)
+	var up = global_transform.basis.y.normalized()
+	var correction = up.cross(Vector3.UP)
+	apply_torque(correction*4500.0)
+	if up.dot(Vector3.UP) < 0.35 and speed < 3.0:
+		right_vehicle()
 
 func collect_visual_wheels(node: Node):
 	for child in node.get_children():
@@ -139,3 +152,9 @@ func _process(delta):
 		if to_local(wheel.global_position).z > 0.4:
 			wheel.rotate_object_local(Vector3.UP,steering)
 		wheel.rotate_object_local(Vector3.RIGHT,wheel_spin)
+
+func right_vehicle():
+	var heading = rotation.y
+	global_transform = Transform3D(Basis(Vector3.UP,heading),global_position+Vector3.UP*1.0)
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
