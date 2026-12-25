@@ -29,12 +29,18 @@ jobs:
         with:
           path: data/kayisdagi.json
           key: kayisdagi-osm-v1
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: srtm-cache
         with:
           path: data/elevation.json
           key: kayisdagi-srtm-v1
       - name: Import SRTM elevation
         run: test -s data/elevation.json || python3 tools/import_elevation.py
+      - uses: actions/cache/save@v4
+        if: steps.srtm-cache.outputs.cache-hit != 'true'
+        with:
+          path: data/elevation.json
+          key: kayisdagi-srtm-v1
       - name: Godot and templates
         run: |
           base=https://github.com/godotengine/godot-builds/releases/download/4.7-stable
