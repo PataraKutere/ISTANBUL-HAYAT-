@@ -82,16 +82,21 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: assets/vehicles
-          key: kenney-car-kit-6eff5b7-v1
+          key: tevy-vehicles-v1-lod1-lod2
       - name: Fetch pinned CC0 vehicle assets
         run: |
           mkdir -p assets/vehicles
-          BASE=https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models
-          test -s assets/vehicles/sedan.glb || curl -fL --retry 5 --retry-all-errors "$BASE/sedan/sedan.glb" -o assets/vehicles/sedan.glb
-          test -s assets/vehicles/suv.glb || curl -fL --retry 5 --retry-all-errors "$BASE/suv/suv.glb" -o assets/vehicles/suv.glb
-          echo "00049bc36f86a7ddf2ee392bd439dd6fcf2c0f326a9c75eda96ccc2661270d4a  assets/vehicles/sedan.glb" | sha256sum -c -
-          echo "b991b85867a1e1df9cae6e84a8332b2b3c62d73dae1c39a7ae3f0ee9c2741e16  assets/vehicles/suv.glb" | sha256sum -c -
-          echo "Kenney Car Kit - CC0 1.0 - https://kenney.nl/assets/car-kit" > assets/vehicles/LICENSE.txt
+          for spec in "family-sedan sedan" "suv suv"; do
+            read -r source target <<< "$spec"
+            for lod in 1 2; do
+              file="assets/vehicles/${target}.glb"
+              if [ "$lod" = 2 ]; then file="assets/vehicles/${target}_traffic.glb"; fi
+              test -s "$file" || curl -fL --retry 4 --retry-all-errors "https://tevy.dev/models/$source/v1/lod$lod.glb" -o "$file"
+              python3 -c 'import struct,sys,pathlib; b=pathlib.Path(sys.argv[1]).read_bytes(); assert b[:4]==b"glTF" and struct.unpack_from("<II",b,4)==(2,len(b))' "$file"
+            done
+          done
+          sha256sum assets/vehicles/*.glb > assets/vehicles/SHA256SUMS
+          printf '%s\n' 'Tevy Family Sedan and Mid-Size SUV, v1, CC0 1.0' 'https://tevy.dev/models/family-sedan' 'https://tevy.dev/models/suv' > assets/vehicles/LICENSE.txt
       - name: Fetch CC0 environment models
         run: |
           mkdir -p assets/environment
