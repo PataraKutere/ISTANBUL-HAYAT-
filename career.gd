@@ -60,6 +60,10 @@ func setup(roads, terrain, city):
 	add_child(layer)
 	var panel = VBoxContainer.new()
 	panel.position = Vector2(220,16)
+	var toggle = Button.new()
+	toggle.text = "Meslek / Market"
+	layer.add_child(toggle)
+	toggle.position = Vector2(220,0)
 	layer.add_child(panel)
 	status = Label.new()
 	panel.add_child(status)
@@ -67,6 +71,8 @@ func setup(roads, terrain, city):
 	panel.add_child(row)
 	var shop = HBoxContainer.new()
 	panel.add_child(shop)
+	shop.visible = false
+	toggle.pressed.connect(func(): shop.visible = not shop.visible)
 	for item in [["Ev",15000],["Garaj",5000],["Araç",10000]]:
 		var purchase = Button.new()
 		purchase.text = "%s (%d TL)" % item
