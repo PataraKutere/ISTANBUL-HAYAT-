@@ -27,5 +27,19 @@ func run():
 			push_error("Distant chunk retained")
 			quit(1)
 			return
+	if not city.terrain.patches.has(destination):
+		push_error("Destination terrain patch missing")
+		quit(1)
+		return
+	for k in city.terrain.patches:
+		if absi(k.x-destination.x)>3 or absi(k.y-destination.y)>3:
+			push_error("Distant terrain retained")
+			quit(1)
+			return
+	for k in city.active_road_chunks:
+		if absi(k.x-destination.x)>3 or absi(k.y-destination.y)>3:
+			push_error("Distant road retained")
+			quit(1)
+			return
 	print("Building chunk transition regression passed")
 	quit(0)
