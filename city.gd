@@ -9,6 +9,7 @@ var property_room: Node3D
 var property_return: Vector3
 var inside_property = false
 var garage_mode = false
+var parking_clock: float = 0.0
 var follow_camera: Camera3D
 var camera_zoom: float = 1.0
 var camera_button: Button
@@ -28,6 +29,16 @@ var pedestrian_routes: Array = []
 var pedestrian_clock = 0.0
 var pedestrian_update_accumulator = 0.0
 func _process(_delta):
+	if spawn_ready and is_instance_valid(career) and is_instance_valid(player):
+		parking_clock += _delta
+		if parking_clock >= 15.0:
+			parking_clock = 0.0
+			if player.linear_velocity.length() < 1.0 and not inside_property:
+				var save = ConfigFile.new()
+				save.load("user://career.cfg")
+				save.set_value("parking","position",player.global_position)
+				save.set_value("parking","heading",player.rotation.y)
+				save.save("user://career.cfg")
 	update_pedestrians(_delta)
 	if is_instance_valid(daylight):
 		city_clock = fposmod(city_clock+_delta/60.0,24.0)
@@ -822,6 +833,9 @@ func toggle_home():
 		room_box(property_room,Vector3(0,1.5,z),Vector3(8,3,0.2),Color(0.85,0.82,0.76))
 	room_box(property_room,Vector3(-2.5,0.35,-2.5),Vector3(1.8,0.7,2.2),Color(0.35,0.48,0.65))
 	room_box(property_room,Vector3(2.4,0.45,-2.5),Vector3(1.5,0.9,0.8),Color(0.4,0.26,0.15))
+	room_box(property_room,Vector3(-2.5,0.78,-3.1),Vector3(1.65,0.16,0.65),Color(0.92,0.92,0.88))
+	room_box(property_room,Vector3(3.4,1.1,1.5),Vector3(0.8,2.2,1.8),Color(0.55,0.38,0.23))
+	room_box(property_room,Vector3(-2.8,0.35,1.0),Vector3(1.5,0.7,0.8),Color(0.25,0.35,0.38))
 	var lamp = OmniLight3D.new()
 	lamp.position = Vector3(0,2.8,0)
 	lamp.omni_range = 12.0
