@@ -166,6 +166,7 @@ func build_chunk(records):
 	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var roof_count = 0
 	var wallmat = StandardMaterial3D.new()
+	wallmat.vertex_color_use_as_albedo = true
 	wallmat.albedo_color = Color(0.65,0.61,0.55)
 	var noise = FastNoiseLite.new()
 	noise.frequency = 0.16
@@ -186,12 +187,14 @@ func build_chunk(records):
 	walls.surface_begin(Mesh.PRIMITIVE_TRIANGLES,wallmat)
 	for building in records:
 		var p = building.points
+		var tint = Color.from_hsv(0.07+float(posmod(int(p[0][0]),7))*0.025,0.12,0.78+float(posmod(int(p[0][1]),5))*0.045)
 		var h = clampf(float(building.tags.get("building:levels","3"))*3.0,3.0,60.0)
 		for i in range(p.size()-1):
 			var a = Vector3(p[i][0],0,p[i][1])
 			var b = Vector3(p[i+1][0],0,p[i+1][1])
 			var u = Vector3.UP*h
 			for v in [a,b,b+u,a,b+u,a+u]:
+				walls.surface_set_color(tint)
 				walls.surface_set_normal((b-a).cross(Vector3.UP).normalized())
 				walls.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 			var length = a.distance_to(b)
@@ -220,6 +223,7 @@ func build_chunk(records):
 			polygon.append(Vector2(p[i][0],p[i][1]))
 		var indices = Geometry2D.triangulate_polygon(polygon)
 		for i in indices:
+			walls.surface_set_color(tint)
 			walls.surface_set_normal(Vector3.UP)
 			walls.surface_add_vertex(Vector3(polygon[i].x,h+terrain.height(polygon[i].x,polygon[i].y),polygon[i].y))
 			roofs.set_normal(Vector3.UP)
