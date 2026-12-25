@@ -37,21 +37,21 @@ jobs:
         run: test -s data/elevation.json || python3 tools/import_elevation.py
       - name: Godot and templates
         run: |
-          base=https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable
-          wget -q "$base/Godot_v4.4.1-stable_linux.x86_64.zip"
-          unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
-          sudo install Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
-          wget -q "$base/Godot_v4.4.1-stable_export_templates.tpz"
-          unzip -q Godot_v4.4.1-stable_export_templates.tpz
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7-stable
+          wget -q "$base/Godot_v4.7-stable_linux.x86_64.zip"
+          unzip -q Godot_v4.7-stable_linux.x86_64.zip
+          sudo install Godot_v4.7-stable_linux.x86_64 /usr/local/bin/godot
+          wget -q "$base/Godot_v4.7-stable_export_templates.tpz"
+          unzip -q Godot_v4.7-stable_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates
-          mv templates ~/.local/share/godot/export_templates/4.4.1.stable
+          mv templates ~/.local/share/godot/export_templates/4.7.stable
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Configure SDK and debug signing
         run: |
           mkdir -p ~/.config/godot ~/.android build
-          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.7.tres
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname CN=AndroidDebug
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
@@ -65,7 +65,7 @@ jobs:
         run: godot --headless --path . --script res://tests/vehicle_test.gd
       - name: Export APK
         run: |
-          ls -l ~/.local/share/godot/export_templates/4.4.1.stable/android*.apk
+          ls -l ~/.local/share/godot/export_templates/4.7.stable/android*.apk
           sed -i "s|keystore/debug=\"\"|keystore/debug=\"$HOME/.android/debug.keystore\"|;s|keystore/debug_user=\"\"|keystore/debug_user=\"androiddebugkey\"|;s|keystore/debug_password=\"\"|keystore/debug_password=\"android\"|" export_presets.cfg
           godot --verbose --headless --path . --export-debug Android build/istanbul.apk
           test -s build/istanbul.apk
