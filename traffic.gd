@@ -5,6 +5,9 @@ var signals = {}
 var elapsed = 0.0
 var signal_visuals = []
 var visual_clock = 0.0
+var focus: Node3D
+var route_candidates = []
+var route_clock = 0.0
 func signal_green(axis: int, seconds: float) -> bool:
 	var phase = fmod(seconds, 24.0)
 	return (phase < 10.0 if axis == 0 else phase >= 12.0 and phase < 22.0)
@@ -60,12 +63,14 @@ func setup(roads, terrain = null):
 	var mesh = BoxMesh.new()
 	mesh.size = Vector3(1.7,1.4,3.8)
 	for road in roads:
-		if agents.size() >= 24: break
+		
 		if road.tags.get("highway","") not in ["residential","secondary","tertiary"]: continue
 		if road.points.size() < 3: continue
 		var points = PackedVector3Array()
 		for p in road.points:
 			points.append(Vector3(p[0],0.8 + (terrain.height(p[0],p[1]) if terrain != null else 0.0),p[1]))
+		route_candidates.append({"points":points,"nodes":road.nodes,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
+		if agents.size() >= 24: continue
 		var car = AnimatableBody3D.new()
 		var visual = preload("res://assets/traffic_car.gd").new()
 		car.add_child(visual)
@@ -80,6 +85,23 @@ func setup(roads, terrain = null):
 		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":road.nodes,"speed":0.0,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
 func _physics_process(delta):
 	elapsed += delta
+	route_clock += delta
+	if route_clock > 2.0 and is_instance_valid(focus):
+		route_clock = 0.0
+		for a in agents:
+			if a.node.global_position.distance_to(focus.global_position)<550.0: continue
+			for attempt in range(40):
+				var route = route_candidates.pick_random()
+				var distance = route.points[0].distance_to(focus.global_position)
+				if distance < 120.0 or distance > 350.0: continue
+				a.points = route.points
+				a.nodes = route.nodes
+				a.cruise = route.cruise
+				a.target = 1
+				a.direction = 1
+				a.speed = 0.0
+				a.node.position = route.points[0]
+				break
 	visual_clock += delta
 	var refresh_lights = visual_clock >= 0.25
 	if refresh_lights: visual_clock = 0.0
