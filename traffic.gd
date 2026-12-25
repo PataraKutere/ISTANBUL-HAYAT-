@@ -76,7 +76,7 @@ func setup(roads, terrain = null):
 		car.sync_to_physics = false
 		add_child(car)
 		car.position = points[0]
-		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":road.nodes})
+		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":road.nodes,"speed":0.0,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
 func _physics_process(delta):
 	elapsed += delta
 	for lamp in signal_visuals:
@@ -101,8 +101,10 @@ func _physics_process(delta):
 			elif a.target == 0: a.direction = 1
 			a.target += a.direction
 		else:
-			car.look_at(target,Vector3.UP)
-			var query = PhysicsRayQueryParameters3D.create(car.global_position,car.global_position+offset.normalized()*5.0)
+			var heading = Vector3(offset.x,0.0,offset.z)
+			if heading.length_squared() > 0.01:
+				car.rotation.y = lerp_angle(car.rotation.y,atan2(-heading.x,-heading.z),minf(1.0,delta*5.0))
+			var query = PhysicsRayQueryParameters3D.create(car.global_position,car.global_position+offset.normalized()*maxf(5.0,float(a.speed)*1.4))
 			query.exclude = [car.get_rid()]
 			var occupied = false
 			var axis = 0 if absf(forward.x) > absf(forward.z) else 1
@@ -113,6 +115,11 @@ func _physics_process(delta):
 					if other.node != car and other.node.position.distance_to(target) < 4.0 and other.node.get_instance_id() < car.get_instance_id():
 						occupied = true
 						break
-			if not occupied and car.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
-				car.position = car.position.move_toward(target,7.0*delta)
+			var blocked = occupied or not car.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+			var desired = 0.0 if blocked else float(a.cruise)
+			if offset.length() < 8.0:
+				desired = minf(desired,3.5)
+			a.speed = move_toward(float(a.speed),desired,delta*(8.0 if blocked else 2.5))
+			if not blocked:
+				car.position = car.position.move_toward(target,float(a.speed)*delta)
 				if elevation != null: car.position.y = elevation.height(car.position.x,car.position.z)+0.8
