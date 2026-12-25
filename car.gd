@@ -105,10 +105,10 @@ func _physics_process(delta):
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
 	var speed = linear_velocity.length()
 	speed_label.text = "%d km/sa" % roundi(speed*3.6)
-	engine_force = 650.0 if gas and not stop and speed < 28.0 else 0.0
+	engine_force = lerpf(2200.0,950.0,clampf(speed/38.0,0.0,1.0)) if gas and not stop and speed < 38.0 else 0.0
 	if stop and not gas and speed < 0.7:
-		engine_force = -250.0
-	brake = 100.0 if stop and engine_force >= 0.0 else 0.0
+		engine_force = -700.0
+	brake = 180.0 if stop and engine_force >= 0.0 else 0.0
 	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.45,0.12,clampf(linear_velocity.length()/25.0,0.0,1.0)),delta*2)
 
 func collect_visual_wheels(node: Node):
