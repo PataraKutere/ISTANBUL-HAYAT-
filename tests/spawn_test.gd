@@ -64,4 +64,23 @@ func run():
 		quit(1)
 		return
 	print("Real building two-sided wall and vehicle CCD regression passed")
+	# Drive the actual player rigid body into the streamed wall.
+	var car = city.player
+	var start = center+normal*7.0
+	start.y = city.terrain.height(start.x,start.z)+1.0
+	car.freeze = true
+	car.global_position = start
+	car.rotation = Vector3(0,atan2(-normal.x,-normal.z),0)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	await physics_frame
+	car.freeze = false
+	car.linear_velocity = -normal*18.0
+	for i in range(60):
+		await physics_frame
+		if (car.global_position-center).dot(normal) < -0.5:
+			push_error("Player vehicle penetrated real building wall")
+			quit(1)
+			return
+	print("Moving player vehicle wall regression passed")
 	quit(0)
