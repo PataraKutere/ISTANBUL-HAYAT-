@@ -8,6 +8,8 @@ var wheel_rest = {}
 var wheel_spin = 0.0
 var speed_label: Label
 var rollover_time: float = 0.0
+var vehicle_model: Node3D
+var fallback_visuals: Array[Node3D] = []
 func _ready():
 	mass = 1000
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
@@ -22,6 +24,7 @@ func _ready():
 	var model_path = "res://assets/vehicles/sedan.glb"
 	if ResourceLoader.exists(model_path):
 		var model = load(model_path).instantiate()
+		vehicle_model = model
 		add_child(model)
 		preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.1)
 		collect_visual_wheels(model)
@@ -32,6 +35,7 @@ func _ready():
 	body.position = shape.position
 	add_child(body)
 	body.visible = not ResourceLoader.exists(model_path)
+	fallback_visuals.append(body)
 	for x in [-0.85,0.85]:
 		for z in [-1.3,1.3]:
 			var wheel = VehicleWheel3D.new()
@@ -54,6 +58,7 @@ func _ready():
 			visual.rotation.z = PI/2
 			wheel.add_child(visual)
 			visual.visible = not ResourceLoader.exists(model_path)
+			fallback_visuals.append(visual)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	speed_label = Label.new()
@@ -180,3 +185,18 @@ func right_vehicle():
 	global_transform = Transform3D(Basis(Vector3.UP,heading),global_position+Vector3.UP*1.0)
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+
+func select_vehicle_model(slot: int):
+	var path = "res://assets/vehicles/suv.glb" if slot == 1 else "res://assets/vehicles/sedan.glb"
+	if not ResourceLoader.exists(path): return
+	imported_wheels.clear()
+	wheel_rest.clear()
+	if is_instance_valid(vehicle_model):
+		remove_child(vehicle_model)
+		vehicle_model.queue_free()
+	vehicle_model = load(path).instantiate()
+	add_child(vehicle_model)
+	preload("res://assets/vehicle_fit.gd").fit(vehicle_model,4.0,-0.1)
+	collect_visual_wheels(vehicle_model)
+	for visual in fallback_visuals:
+		visual.hide()
