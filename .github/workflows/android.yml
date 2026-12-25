@@ -160,12 +160,12 @@ jobs:
               root.add_child(city)
               var career = preload("res://career.gd").new()
               city.add_child(career)
-              career.points = [Vector3(50,0,0),Vector3(400,0,0)]
+              career.points.assign([Vector3(50,0,0),Vector3(400,0,0)])
               career.status = Label.new()
               career.add_child(career.status)
               career.marker = MeshInstance3D.new()
               city.add_child(career.marker)
-              for kind in ["Kurye","Yük","Taksi"]:
+              for kind in ["Kurye","Yük","Taksi","Polis","Ambulans"]:
                   var before = career.balance
                   career.start_job(kind,Vector3.ZERO)
                   if career.phase != 1:
@@ -182,7 +182,7 @@ jobs:
               print("Three career mission flows passed")
               quit(0)
           EOF
-          godot --headless --path . --script /tmp/career_test.gd
+          timeout 60s godot --headless --path . --script /tmp/career_test.gd
       - name: Vehicle physics regression
         run: |
           set -o pipefail
