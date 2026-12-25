@@ -9,6 +9,7 @@ var property_room: Node3D
 var property_return: Vector3
 var inside_property = false
 var garage_mode = false
+var gallery_mode = false
 var parking_clock: float = 0.0
 var follow_camera: Camera3D
 var camera_zoom: float = 1.0
@@ -50,7 +51,8 @@ func _process(_delta):
 			for lamp in get_tree().get_nodes_in_group("street_lights"):
 				lamp.visible = sun_height<0.15 and lamp.global_position.distance_to(player.global_position)<45.0
 	if is_instance_valid(career) and is_instance_valid(player):
-		career.tick(walker.global_position if on_foot else player.global_position,0.0 if on_foot else player.linear_velocity.length())
+		if not inside_property:
+			career.tick(walker.global_position if on_foot else player.global_position,walker.velocity.length() if on_foot else player.linear_velocity.length())
 		player.fuel_available = career.fuel > 0.0
 	if is_instance_valid(follow_camera) and is_instance_valid(player):
 		var subject = walker if on_foot else player
@@ -208,6 +210,11 @@ func _ready():
 	garage_button.position = Vector2(24,288)
 	layer.add_child(garage_button)
 	garage_button.pressed.connect(toggle_garage)
+	var gallery_button = Button.new()
+	gallery_button.text = "Araç galerisi"
+	gallery_button.position = Vector2(24,420)
+	layer.add_child(gallery_button)
+	gallery_button.pressed.connect(toggle_gallery)
 	var park_button = Button.new()
 	park_button.text = "Garaja park et"
 	park_button.position = Vector2(24,376)
@@ -830,6 +837,7 @@ func toggle_home():
 		walker.velocity = Vector3.ZERO
 		inside_property = false
 		garage_mode = false
+		gallery_mode = false
 		property_room.queue_free()
 		return
 	if not career.owned_home or career.phase != 0: return
@@ -912,3 +920,38 @@ func park_owned_vehicle():
 	if save.save("user://career.cfg") == OK:
 		toggle_vehicle()
 		toggle_garage()
+
+func toggle_gallery():
+	if inside_property:
+		toggle_home()
+		return
+	if not on_foot or not is_instance_valid(walker) or career.phase != 0: return
+	if walker.global_position.distance_to(spawn_position)>25.0: return
+	property_return = walker.global_position
+	property_room = Node3D.new()
+	add_child(property_room)
+	property_room.position = Vector3(0,2000,0)
+	room_box(property_room,Vector3(0,-0.15,0),Vector3(16,0.3,12),Color(0.72,0.72,0.72))
+	for x in [-8.0,8.0]:
+		room_box(property_room,Vector3(x,2,0),Vector3(0.2,4,12),Color(0.7,0.8,0.85))
+	for z in [-6.0,6.0]:
+		room_box(property_room,Vector3(0,2,z),Vector3(16,4,0.2),Color(0.7,0.8,0.85))
+	for slot in range(2):
+		var path = "res://assets/vehicles/sedan.glb" if slot == 0 else "res://assets/vehicles/suv.glb"
+		if ResourceLoader.exists(path):
+			var display = load(path).instantiate()
+			property_room.add_child(display)
+			preload("res://assets/vehicle_fit.gd").fit(display,4.0,-0.1)
+			display.position = Vector3(-4.0+slot*8.0,0.1,-2)
+		var sign = Label3D.new()
+		sign.text = "Sedan - Mevcut" if slot == 0 else ("SUV - Satın alındı" if career.owned_vehicle else "SUV - 10000 TL (Market)")
+		property_room.add_child(sign)
+		sign.position = Vector3(-4.0+slot*8.0,2.0,-2)
+		var lamp = OmniLight3D.new()
+		property_room.add_child(lamp)
+		lamp.position = Vector3(-4.0+slot*8.0,3.5,0)
+		lamp.omni_range = 12.0
+	inside_property = true
+	gallery_mode = true
+	walker.global_position = property_room.global_position+Vector3(0,0.2,3)
+	walker.velocity = Vector3.ZERO
