@@ -1,6 +1,9 @@
 extends Node
 var balance: int = 0
 var completed: int = 0
+var experience: int = 0
+var career_counts: Dictionary = {}
+var total_earned: int = 0
 var phase: int = 0
 var kind: String = ""
 var pickup: Vector3
@@ -24,6 +27,9 @@ func setup(roads, terrain, city):
 	if save.load("user://career.cfg") == OK:
 		balance = maxi(0,int(save.get_value("career","balance",0)))
 		completed = maxi(0,int(save.get_value("career","completed",0)))
+		experience = maxi(0,int(save.get_value("career","experience",completed*25)))
+		career_counts = save.get_value("career","counts",{})
+		total_earned = maxi(balance,int(save.get_value("career","total_earned",balance)))
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var panel = VBoxContainer.new()
@@ -87,15 +93,21 @@ func tick(position: Vector3, speed: float):
 		else:
 			balance += reward
 			completed += 1
+			experience += 25
+			career_counts[kind] = int(career_counts.get(kind,0))+1
+			total_earned += reward
 			phase = 0
 			marker.visible = false
 			var save = ConfigFile.new()
 			save.set_value("career","balance",balance)
 			save.set_value("career","completed",completed)
+			save.set_value("career","experience",experience)
+			save.set_value("career","counts",career_counts)
+			save.set_value("career","total_earned",total_earned)
 			save.save("user://career.cfg")
 	update_status(distance)
 func update_status(distance: float = 0.0):
-	status.text = "Bakiye: %d TL | Görev: %d" % [balance,completed]
+	status.text = "Bakiye: %d TL | Görev: %d | Seviye: %d" % [balance,completed,1+floori(experience/100.0)]
 	if phase != 0:
 		status.text += "\n%s: %s | %d m | %d TL" % [kind,mission_instruction(),roundi(distance),reward]
 		status.text += " | Yön: " + bearing
