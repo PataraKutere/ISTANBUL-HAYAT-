@@ -67,6 +67,7 @@ jobs:
             test -n "$APK_KEYSTORE_PASSWORD" && test -n "$APK_KEYSTORE_ALIAS"
             printf '%s' "$APK_KEYSTORE_B64" | base64 --decode > ~/.android/debug.keystore
             keytool -list -keystore ~/.android/debug.keystore -storepass "$APK_KEYSTORE_PASSWORD" -alias "$APK_KEYSTORE_ALIAS" >/dev/null
+            echo "PERSISTENT_APK_SIGNING=true" >> "$GITHUB_ENV"
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$APK_KEYSTORE_ALIAS" >> "$GITHUB_ENV"
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$APK_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           else
@@ -121,4 +122,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="android-${GITHUB_SHA:0:7}"
-          gh release create "$tag" build/istanbul.apk build/SHA256SUMS --target "$GITHUB_SHA" --title "Android prototype $tag" --notes "Experimental ARM64 map and driving prototype; device QA pending." --prerelease
+          signing_note="Temporary debug signature: uninstall may be required before updating."
+          if [ "$PERSISTENT_APK_SIGNING" = "true" ]; then signing_note="Persistent signing configured."; fi
+          gh release create "$tag" build/istanbul.apk build/SHA256SUMS --target "$GITHUB_SHA" --title "Android prototype $tag" --notes "Experimental ARM64 map and driving prototype; device QA pending. $signing_note" --prerelease
