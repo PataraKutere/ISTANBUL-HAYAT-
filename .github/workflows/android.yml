@@ -218,6 +218,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs build/istanbul.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs build/istanbul.apk > build/SIGNING.txt
           sha256sum build/istanbul.apk > build/SHA256SUMS
+          echo "### Android ARM64 APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "[İndirilebilir APK arşivi]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#artifacts)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Kalıcı imza: ${PERSISTENT_APK_SIGNING:-false}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: istanbul-arm64
@@ -230,7 +233,7 @@ jobs:
           signing_note="Temporary debug signature: uninstall may be required before updating."
           if [ "$PERSISTENT_APK_SIGNING" = "true" ]; then signing_note="Persistent signing configured."; fi
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" || { echo "::warning::Release tag creation denied; verified APK remains available in Actions artifacts."; exit 1; }
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" || { echo "::warning::Release tag creation denied; verified APK remains available in Actions artifacts."; echo "### APK hazır — Releases yetkisi reddedildi" >> "$GITHUB_STEP_SUMMARY"; echo "[APK arşivi]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#artifacts)" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" build/istanbul.apk build/SHA256SUMS build/SIGNING.txt --clobber
