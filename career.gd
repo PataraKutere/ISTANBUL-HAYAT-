@@ -98,7 +98,6 @@ func setup(roads, terrain, city):
 	var row = GridContainer.new()
 	row.columns = 4
 	row.visible = false
-	toggle.pressed.connect(func(): row.visible = not row.visible)
 	panel.add_child(row)
 	var shop = HBoxContainer.new()
 	panel.add_child(shop)
@@ -237,6 +236,20 @@ func tick(position: Vector3, speed: float):
 	var angle = atan2(target.x-position.x,-(target.z-position.z))
 	bearing = ["K","KD","D","GD","G","GB","B","KB"][posmod(roundi(angle/(PI/4.0)),8)]
 	if distance<5.0 and speed<1.5 and (not is_instance_valid(city_ref) or not city_ref.on_foot or kind == "Kurye"):
+		if is_instance_valid(city_ref) and kind == "Kurye":
+			if not city_ref.on_foot:
+				if is_instance_valid(service_button):
+					service_button.hide()
+				service_requested = false
+				update_status(distance)
+				status.text += " | Araçtan in"
+				return
+			if is_instance_valid(service_button):
+				service_button.show()
+				service_button.text = mission_instruction()
+			if not service_requested: return
+			service_requested = false
+			if is_instance_valid(service_button): service_button.hide()
 		if is_instance_valid(city_ref) and kind in ["Yük","Polis","Ambulans"]:
 			if is_instance_valid(service_button):
 				service_button.show()

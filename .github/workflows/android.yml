@@ -1,7 +1,7 @@
 name: Android map build
 on:
   push:
-    branches: [main]
+    branches: [main, rebuild/native-v1]
   workflow_dispatch:
 permissions:
   contents: write
