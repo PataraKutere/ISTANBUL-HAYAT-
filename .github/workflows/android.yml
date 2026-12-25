@@ -220,6 +220,24 @@ jobs:
         run: godot --headless --path . --script res://tests/chunk_test.gd
       - name: Real city spawn regression
         run: timeout 120 godot --headless --path . --script res://tests/spawn_test.gd
+      - name: Offline navigation regression
+        run: |
+          cat > /tmp/navigation_test.gd <<'EOF'
+          extends SceneTree
+          func _initialize():
+              var city = preload("res://city.gd").new()
+              city.build_navigation_graph([
+                  {"tags":{"highway":"residential","oneway":"yes"},"points":[[0,0],[10,0],[20,0]]},
+                  {"tags":{"highway":"residential"},"points":[[20,0],[20,10]]}
+              ])
+              var a = city.road_nodes[Vector2i(0,0)]
+              var b = city.road_nodes[Vector2i(40,20)]
+              var ok = city.road_graph.get_point_path(a,b).size() == 4 and city.road_graph.get_point_path(b,a).is_empty()
+              city.free()
+              print("Offline directed route regression: ",ok)
+              quit(0 if ok else 1)
+          EOF
+          godot --headless --path . --script /tmp/navigation_test.gd
       - name: Export APK
         run: |
           ls -l ~/.local/share/godot/export_templates/4.7.stable/android*.apk
