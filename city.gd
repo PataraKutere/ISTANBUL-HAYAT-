@@ -170,18 +170,19 @@ func build_chunk(records):
 	var wallmat = StandardMaterial3D.new()
 	wallmat.vertex_color_use_as_albedo = true
 	wallmat.albedo_color = Color(0.65,0.61,0.55)
-	var noise = FastNoiseLite.new()
-	noise.frequency = 0.16
-	var plaster = NoiseTexture2D.new()
-	plaster.width = 128
-	plaster.height = 128
-	plaster.seamless = true
-	plaster.noise = noise
-	var ramp = Gradient.new()
-	ramp.set_color(0,Color(0.72,0.70,0.67))
-	ramp.set_color(1,Color(1.0,0.98,0.94))
-	plaster.color_ramp = ramp
-	if shared_plaster == null: shared_plaster = plaster
+	if shared_plaster == null:
+		var noise = FastNoiseLite.new()
+		noise.frequency = 0.16
+		var plaster = NoiseTexture2D.new()
+		plaster.width = 128
+		plaster.height = 128
+		plaster.seamless = true
+		plaster.noise = noise
+		var ramp = Gradient.new()
+		ramp.set_color(0,Color(0.72,0.70,0.67))
+		ramp.set_color(1,Color(1.0,0.98,0.94))
+		plaster.color_ramp = ramp
+		shared_plaster = plaster
 	wallmat.albedo_texture = shared_plaster
 	wallmat.uv1_triplanar = true
 	wallmat.uv1_scale = Vector3.ONE*0.5
@@ -284,14 +285,15 @@ func build_road_chunk(records):
 	var mesh = ImmediateMesh.new()
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = Color(0.23,0.24,0.25)
-	var asphalt_noise = FastNoiseLite.new()
-	asphalt_noise.frequency = 0.75
-	var asphalt = NoiseTexture2D.new()
-	asphalt.width = 128
-	asphalt.height = 128
-	asphalt.seamless = true
-	asphalt.noise = asphalt_noise
-	if shared_asphalt == null: shared_asphalt = asphalt
+	if shared_asphalt == null:
+		var asphalt_noise = FastNoiseLite.new()
+		asphalt_noise.frequency = 0.75
+		var asphalt = NoiseTexture2D.new()
+		asphalt.width = 128
+		asphalt.height = 128
+		asphalt.seamless = true
+		asphalt.noise = asphalt_noise
+		shared_asphalt = asphalt
 	mat.albedo_texture = shared_asphalt
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE*0.8
