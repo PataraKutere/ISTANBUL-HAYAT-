@@ -158,6 +158,9 @@ func build_chunk(records):
 	var doors = SurfaceTool.new()
 	doors.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var door_count = 0
+	var roofs = SurfaceTool.new()
+	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var roof_count = 0
 	var wallmat = StandardMaterial3D.new()
 	wallmat.albedo_color = Color(0.65,0.61,0.55)
 	wallmat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -200,6 +203,9 @@ func build_chunk(records):
 		for i in indices:
 			walls.surface_set_normal(Vector3.UP)
 			walls.surface_add_vertex(Vector3(polygon[i].x,h+terrain.height(polygon[i].x,polygon[i].y),polygon[i].y))
+			roofs.set_normal(Vector3.UP)
+			roofs.add_vertex(Vector3(polygon[i].x,h+0.04+terrain.height(polygon[i].x,polygon[i].y),polygon[i].y))
+			roof_count += 1
 	walls.surface_end()
 	var buildings = MeshInstance3D.new()
 	buildings.mesh = walls
@@ -221,6 +227,15 @@ func build_chunk(records):
 		door_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		entrances.material_override = door_mat
 		buildings.add_child(entrances)
+	if roof_count > 0:
+		var roof = MeshInstance3D.new()
+		roof.mesh = roofs.commit()
+		var roof_mat = StandardMaterial3D.new()
+		roof_mat.albedo_color = Color(0.42,0.23,0.17)
+		roof_mat.roughness = 0.92
+		roof_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		roof.material_override = roof_mat
+		buildings.add_child(roof)
 	return buildings
 
 func build_road_chunk(records):
