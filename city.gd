@@ -15,7 +15,11 @@ func _ready():
 		for i in range(p.size()-1):
 			var a = Vector3(p[i][0],0.03,p[i][1])
 			var b = Vector3(p[i+1][0],0.03,p[i+1][1])
-			var d = (b-a).normalized().cross(Vector3.UP)*3.0
+			var lanes = clampf(float(road.tags.get("lanes","2")),1.0,8.0)
+			var width = clampf(float(road.tags.get("width",str(lanes*3.1))),2.0,28.0)
+			if road.tags.get("highway","") in ["footway","path","steps"]:
+				width = 1.8
+			var d = (b-a).normalized().cross(Vector3.UP)*width*0.5
 			if a.distance_to(b)<0.01: continue
 			for v in [a-d,b-d,b+d,a-d,b+d,a+d]:
 				mesh.surface_add_vertex(v)
@@ -60,6 +64,22 @@ func _ready():
 	camera.position = Vector3(0,180,200)
 	camera.look_at(Vector3.ZERO)
 	camera.current = true
+	camera.add_to_group("map_camera")
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
 	add_child(label)
+
+func _unhandled_input(event):
+	var camera = get_tree().get_first_node_in_group("map_camera") as Camera3D
+	if camera == null:
+		return
+	if event is InputEventScreenDrag:
+		var scale_factor = maxf(camera.position.y,20.0)/450.0
+		camera.position += Vector3(-event.relative.x,0,-event.relative.y)*scale_factor
+	elif event is InputEventMagnifyGesture:
+		camera.position.y = clampf(camera.position.y/event.factor,25.0,800.0)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera.position.y = maxf(25.0,camera.position.y*0.9)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera.position.y = minf(800.0,camera.position.y*1.1)
