@@ -1,6 +1,8 @@
 extends Node3D
 var agents = []
+var elevation = null
 func setup(roads, terrain = null):
+	elevation = terrain
 	var mesh = BoxMesh.new()
 	mesh.size = Vector3(1.7,1.4,3.8)
 	for road in roads:
@@ -27,6 +29,12 @@ func _physics_process(delta):
 	for a in agents:
 		var car = a.node
 		var target = a.points[a.target]
+		var previous = a.points[a.target-a.direction]
+		var forward = (target-previous)
+		forward.y = 0.0
+		var lane = forward.normalized().cross(Vector3.UP)*1.4
+		target += lane
+		if elevation != null: target.y = elevation.height(target.x,target.z)+0.8
 		var offset = target-car.position
 		if offset.length() < 0.4:
 			if a.target == a.points.size()-1: a.direction = -1
@@ -38,3 +46,4 @@ func _physics_process(delta):
 			query.exclude = [car.get_rid()]
 			if car.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 				car.position = car.position.move_toward(target,7.0*delta)
+				if elevation != null: car.position.y = elevation.height(car.position.x,car.position.z)+0.8
