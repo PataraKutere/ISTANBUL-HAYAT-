@@ -413,9 +413,15 @@ func add_street_details(parent: Node3D, positions: Array[Vector3]):
 			trees.append(t)
 	add_detail_instances(parent,head,heads,Color(0.75,0.76,0.69),0.0,180.0)
 	add_detail_instances(parent,trunk,trees,Color(0.28,0.18,0.10),1.25,140.0)
-	add_detail_instances(parent,crown,trees,Color(0.22,0.39,0.15),3.2,200.0)
+	add_detail_instances(parent,crown,trees,Color(0.22,0.39,0.15),3.2,90.0)
+	var far_crown = SphereMesh.new()
+	far_crown.radius = 1.4
+	far_crown.height = 3.0
+	far_crown.radial_segments = 4
+	far_crown.rings = 2
+	add_detail_instances(parent,far_crown,trees,Color(0.22,0.39,0.15),3.2,200.0,90.0)
 
-func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], color: Color, y: float, distance: float):
+func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], color: Color, y: float, distance: float, near: float = 0.0):
 	if points.is_empty(): return
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -428,6 +434,7 @@ func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], co
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = color
 	inst.material_override = mat
+	inst.visibility_range_begin = near
 	inst.visibility_range_end = distance
 	inst.visibility_range_end_margin = 15.0
 	parent.add_child(inst)
