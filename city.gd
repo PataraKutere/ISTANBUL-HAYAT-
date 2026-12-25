@@ -446,6 +446,14 @@ func add_street_details(parent: Node3D, positions: Array[Vector3]):
 		var mat = StandardMaterial3D.new()
 		mat.albedo_color = Color(0.8,0.8,0.8)
 		plate.material_override = mat
+		var face = Label3D.new()
+		face.text = "30"
+		face.font_size = 64
+		face.pixel_size = 0.006
+		face.modulate = Color(0.06,0.06,0.06)
+		face.position = plate.position+Vector3(0,0,0.04)
+		face.visibility_range_end = 65.0
+		parent.add_child(face)
 		plate.visibility_range_end = 100.0
 		parent.add_child(plate)
 	add_detail_instances(parent,trunk,trees,Color(0.28,0.18,0.10),1.25,140.0)
