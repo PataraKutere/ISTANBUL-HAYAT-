@@ -374,7 +374,16 @@ func _ready():
 	map_toggle.text = "Harita aç / kapa"
 	map_toggle.theme = hud_theme
 	map_panel.add_child(map_toggle)
-	map_toggle.pressed.connect(func(): map_container.visible = not map_container.visible)
+	var map_settings = ConfigFile.new()
+	map_settings.load("user://settings.cfg")
+	map_container.visible = bool(map_settings.get_value("hud","minimap",true))
+	map_toggle.pressed.connect(func():
+		map_container.visible = not map_container.visible
+		var saved = ConfigFile.new()
+		saved.load("user://settings.cfg")
+		saved.set_value("hud","minimap",map_container.visible)
+		saved.save("user://settings.cfg")
+	)
 	var start_layer = CanvasLayer.new()
 	start_layer.layer = 20
 	start_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -407,12 +416,18 @@ func _ready():
 		get_tree().paused = false
 	)
 	var quality = Button.new()
-	quality.text = "Gölgeler: Açık"
+	var preferences = ConfigFile.new()
+	preferences.load("user://settings.cfg")
+	var performance = bool(preferences.get_value("graphics","performance",false))
+	daylight.directional_shadow_max_distance = 40.0 if performance else 110.0
+	quality.text = "Grafik: Performans" if performance else "Grafik: Kalite"
 	quality.theme = hud_theme
 	menu.add_child(quality)
 	quality.pressed.connect(func():
 		daylight.directional_shadow_max_distance = 40.0 if daylight.directional_shadow_max_distance > 40.0 else 110.0
 		quality.text = "Grafik: Performans" if daylight.directional_shadow_max_distance == 40.0 else "Grafik: Kalite"
+		preferences.set_value("graphics","performance",daylight.directional_shadow_max_distance == 40.0)
+		preferences.save("user://settings.cfg")
 	)
 	if DisplayServer.get_name() == "headless":
 		start_layer.hide()
