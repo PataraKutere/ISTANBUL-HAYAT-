@@ -13,8 +13,7 @@ func setup(roads, terrain = null):
 		for p in road.points:
 			points.append(Vector3(p[0],0.8 + (terrain.height(p[0],p[1]) if terrain != null else 0.0),p[1]))
 		var car = AnimatableBody3D.new()
-		var visual = MeshInstance3D.new()
-		visual.mesh = mesh
+		var visual = preload("res://assets/traffic_car.gd").new()
 		car.add_child(visual)
 		var collision = CollisionShape3D.new()
 		var shape = BoxShape3D.new()
@@ -44,6 +43,12 @@ func _physics_process(delta):
 			car.look_at(target,Vector3.UP)
 			var query = PhysicsRayQueryParameters3D.create(car.global_position,car.global_position+offset.normalized()*5.0)
 			query.exclude = [car.get_rid()]
-			if car.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+			var occupied = false
+			if offset.length() < 8.0:
+				for other in agents:
+					if other.node != car and other.node.position.distance_to(target) < 4.0 and other.node.get_instance_id() < car.get_instance_id():
+						occupied = true
+						break
+			if not occupied and car.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 				car.position = car.position.move_toward(target,7.0*delta)
 				if elevation != null: car.position.y = elevation.height(car.position.x,car.position.z)+0.8
