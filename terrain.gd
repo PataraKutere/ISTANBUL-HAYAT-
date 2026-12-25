@@ -24,11 +24,37 @@ func height(x:float,z:float)->float:
 	var fy = v-j
 	if fx >= fy: return a+(b-a)*fx+(c-b)*fy
 	return a+(d-a)*fy+(c-d)*fx
+var patches = {}
+var streamed_key = Vector2i(99999,99999)
 func build():
-	var m = SurfaceTool.new()
-	m.begin(Mesh.PRIMITIVE_TRIANGLES)
+	build_patch(0,0,n-1,n-1)
+func stream_around(x:float,z:float):
+	var key = Vector2i(floori(x/128.0),floori(z/128.0))
+	if key == streamed_key: return
+	streamed_key = key
+	for old in patches.keys():
+		if absi(old.x-key.x)>3 or absi(old.y-key.y)>3:
+			patches[old].queue_free()
+			patches.erase(old)
 	for j in range(n-1):
 		for i in range(n-1):
+			var px = ((i+0.5)/(n-1)*0.02-0.01)*X
+			var pz = (0.007-(j+0.5)/(n-1)*0.014)*Z
+			var k = Vector2i(floori(px/128.0),floori(pz/128.0))
+			if absi(k.x-key.x)>2 or absi(k.y-key.y)>2: continue
+			if not patches.has(k):
+				var group = Node3D.new()
+				add_child(group)
+				patches[k] = group
+			elif patches[k].has_meta(str(i)+":"+str(j)): continue
+			var instance = build_patch(i,j,i+1,j+1)
+			instance.reparent(patches[k])
+			patches[k].set_meta(str(i)+":"+str(j),true)
+func build_patch(i0:int,j0:int,i1:int,j1:int):
+	var m = SurfaceTool.new()
+	m.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in range(j0,j1):
+		for i in range(i0,i1):
 			for p in [Vector2(i,j),Vector2(i+1,j+1),Vector2(i+1,j),Vector2(i,j),Vector2(i,j+1),Vector2(i+1,j+1)]:
 				var x = (p.x/(n-1)*0.02-0.01)*X
 				var z = (0.007-p.y/(n-1)*0.014)*Z
@@ -45,3 +71,4 @@ func build():
 	var body = instance.get_child(0)
 	var collision = body.get_child(0)
 	collision.shape.backface_collision = true
+	return instance
