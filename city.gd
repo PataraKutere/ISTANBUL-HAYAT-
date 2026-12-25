@@ -385,6 +385,7 @@ func _ready():
 		saved.save("user://settings.cfg")
 	)
 	var start_layer = CanvasLayer.new()
+	start_layer.name = "MainMenu"
 	start_layer.layer = 20
 	start_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(start_layer)
@@ -407,6 +408,7 @@ func _ready():
 	subtitle.text = "Kayışdağı • Açık dünya yaşam simülasyonu"
 	menu.add_child(subtitle)
 	var play = Button.new()
+	play.name = "ContinueButton"
 	play.text = "Şehre gir / Devam et"
 	play.theme = hud_theme
 	play.custom_minimum_size = Vector2(300,58)
@@ -423,9 +425,25 @@ func _ready():
 	quality.text = "Grafik: Performans" if performance else "Grafik: Kalite"
 	quality.theme = hud_theme
 	menu.add_child(quality)
+	var hud_scale = Button.new()
+	hud_scale.theme = hud_theme
+	var large_controls = bool(preferences.get_value("hud","large_controls",false))
+	hud_theme.default_font_size = 22 if large_controls else 18
+	hud_scale.text = "Kontroller: Büyük" if large_controls else "Kontroller: Normal"
+	menu.add_child(hud_scale)
+	hud_scale.pressed.connect(func():
+		var large = hud_theme.default_font_size == 18
+		hud_theme.default_font_size = 22 if large else 18
+		hud_scale.text = "Kontroller: Büyük" if large else "Kontroller: Normal"
+		var settings = ConfigFile.new()
+		settings.load("user://settings.cfg")
+		settings.set_value("hud","large_controls",large)
+		settings.save("user://settings.cfg")
+	)
 	quality.pressed.connect(func():
 		daylight.directional_shadow_max_distance = 40.0 if daylight.directional_shadow_max_distance > 40.0 else 110.0
 		quality.text = "Grafik: Performans" if daylight.directional_shadow_max_distance == 40.0 else "Grafik: Kalite"
+		preferences.load("user://settings.cfg")
 		preferences.set_value("graphics","performance",daylight.directional_shadow_max_distance == 40.0)
 		preferences.save("user://settings.cfg")
 	)
