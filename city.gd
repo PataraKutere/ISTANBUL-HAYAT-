@@ -17,6 +17,7 @@ func _process(_delta):
 		var target = player.global_position - forward*8.0 + Vector3.UP*4.0
 		follow_camera.global_position = follow_camera.global_position.lerp(target,1.0-exp(-7.0*_delta))
 		follow_camera.look_at(player.global_position+Vector3.UP*1.2,Vector3.UP)
+		follow_camera.rotation.z = 0.0
 	if is_instance_valid(player) and spawn_ready:
 		refresh_chunks()
 		if player.position.y < terrain.height(player.position.x,player.position.z)-3.0:
@@ -85,11 +86,14 @@ func _ready():
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.75,0.81,0.9)
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.45
 	world.environment = env
 	add_child(world)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-30,0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 85.0
+	sun.light_energy = 1.15
 	add_child(sun)
 	var camera = Camera3D.new()
 	add_child(camera)
