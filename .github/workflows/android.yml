@@ -99,6 +99,7 @@ jobs:
           for file in assets/vehicles/*.glb; do
             /tmp/vehicle-convert/node_modules/.bin/gltf-transform decompress "$file" "$file.decoded.glb"
             mv "$file.decoded.glb" "$file"
+            python3 -c 'import json,struct,sys; b=open(sys.argv[1],"rb").read(); j=json.loads(b[20:20+struct.unpack_from("<I",b,12)[0]]); bad=set(j.get("extensionsRequired",[])) & {"EXT_meshopt_compression","KHR_mesh_quantization"}; assert not bad, str(bad); print(sys.argv[1], "Godot compression compatibility OK")' "$file"
           done
           sha256sum assets/vehicles/*.glb > assets/vehicles/SHA256SUMS
           printf '%s\n' 'Tevy Family Sedan and Mid-Size SUV, v1, CC0 1.0' 'https://tevy.dev/models/family-sedan' 'https://tevy.dev/models/suv' > assets/vehicles/LICENSE.txt
