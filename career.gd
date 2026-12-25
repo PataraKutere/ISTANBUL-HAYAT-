@@ -59,7 +59,7 @@ func setup(roads, terrain, city):
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var panel = VBoxContainer.new()
-	panel.position = Vector2(220,16)
+	panel.position = Vector2(220,40)
 	var toggle = Button.new()
 	toggle.text = "Meslek / Market"
 	layer.add_child(toggle)
@@ -67,7 +67,8 @@ func setup(roads, terrain, city):
 	layer.add_child(panel)
 	status = Label.new()
 	panel.add_child(status)
-	var row = HBoxContainer.new()
+	var row = GridContainer.new()
+	row.columns = 4
 	panel.add_child(row)
 	var shop = HBoxContainer.new()
 	panel.add_child(shop)
@@ -76,6 +77,10 @@ func setup(roads, terrain, city):
 	for item in [["Ev",15000],["Garaj",5000],["Araç",10000]]:
 		var purchase = Button.new()
 		purchase.text = "%s (%d TL)" % item
+		var already_owned = {"Ev":owned_home,"Garaj":owned_garage,"Araç":owned_vehicle}.get(item[0],false)
+		if already_owned:
+			purchase.text = item[0]+" ✓"
+			purchase.disabled = true
 		shop.add_child(purchase)
 		purchase.pressed.connect(func():
 			if buy_property(item[0],item[1]):
@@ -92,11 +97,15 @@ func setup(roads, terrain, city):
 			persist_economy()
 			update_status()
 	)
-	for title in ["Kurye","Yük","Taksi","Polis","Ambulans"]:
+	for title in ["Kurye","Yük","Taksi","Polis","Ambulans","Minibüs","Otobüs"]:
 		var button = Button.new()
 		button.text = title
 		row.add_child(button)
 		button.pressed.connect(func(): start_job(title,city.player.global_position))
+	var cancel = Button.new()
+	cancel.text = "Görevi iptal et"
+	panel.add_child(cancel)
+	cancel.pressed.connect(cancel_job)
 	marker = MeshInstance3D.new()
 	var mesh = CylinderMesh.new()
 	mesh.top_radius = 2.0
@@ -119,7 +128,7 @@ func start_job(title: String, origin: Vector3):
 			nearest = d
 			pickup = p
 	if nearest == INF: return
-	var target_length = {"Kurye":180.0,"Yük":500.0,"Taksi":350.0,"Polis":280.0,"Ambulans":420.0}.get(title,350.0)
+	var target_length = {"Kurye":180.0,"Yük":500.0,"Taksi":350.0,"Polis":280.0,"Ambulans":420.0,"Minibüs":450.0,"Otobüs":600.0}.get(title,350.0)
 	var best = INF
 	for p in points:
 		var d = absf(p.distance_to(pickup)-target_length)
@@ -128,7 +137,7 @@ func start_job(title: String, origin: Vector3):
 			destination = p
 	if destination.distance_to(pickup)<50: return
 	kind = title
-	reward = roundi(50+pickup.distance_to(destination)*float({"Kurye":0.4,"Yük":0.7,"Taksi":0.55,"Polis":0.65,"Ambulans":0.8}.get(title,0.5)))
+	reward = roundi(50+pickup.distance_to(destination)*float({"Kurye":0.4,"Yük":0.7,"Taksi":0.55,"Polis":0.65,"Ambulans":0.8,"Minibüs":0.65,"Otobüs":0.75}.get(title,0.5)))
 	phase = 1
 	marker.position = pickup
 	marker.visible = true
@@ -150,7 +159,7 @@ func tick(position: Vector3, speed: float):
 	if distance<5.0 and speed<1.5:
 		if phase == 1:
 			phase = 2
-			passenger_onboard = kind in ["Taksi","Ambulans"]
+			passenger_onboard = kind in ["Taksi","Ambulans","Minibüs","Otobüs"]
 			if is_instance_valid(mission_prop):
 				if is_instance_valid(city_ref) and kind in ["Kurye","Yük"]:
 					mission_prop.reparent(city_ref.player,false)
@@ -187,7 +196,7 @@ func update_status(distance: float = 0.0):
 		status.text += " | Yön: " + bearing
 
 func mission_instruction() -> String:
-	var stages = {"Kurye":["Paketi al","Paketi teslim et"],"Yük":["Yükleme noktasına git","Yükü boşalt"],"Taksi":["Yolcuyu al","Yolcuyu bırak"],"Polis":["İhbar noktasına git","Kontrol noktasına dön"],"Ambulans":["Hasta alım noktasına git","Hastaneye ulaş"]}
+	var stages = {"Kurye":["Paketi al","Paketi teslim et"],"Yük":["Yükleme noktasına git","Yükü boşalt"],"Taksi":["Yolcuyu al","Yolcuyu bırak"],"Polis":["İhbar noktasına git","Kontrol noktasına dön"],"Ambulans":["Hasta alım noktasına git","Hastaneye ulaş"],"Minibüs":["İlk durağa git","Sonraki durağa git"],"Otobüs":["İlk durağa git","Sonraki durağa git"]}
 	return stages.get(kind,["Alım noktasına git","Teslim noktasına git"])[0 if phase==1 else 1]
 
 func persist_economy():
@@ -226,7 +235,7 @@ func near_station(position: Vector3) -> bool:
 func spawn_mission_prop():
 	if not is_instance_valid(city_ref): return
 	if is_instance_valid(mission_prop): mission_prop.queue_free()
-	if kind in ["Taksi","Ambulans"] and ResourceLoader.exists("res://assets/people/pedestrian.glb"):
+	if kind in ["Taksi","Ambulans","Minibüs","Otobüs"] and ResourceLoader.exists("res://assets/people/pedestrian.glb"):
 		mission_prop = load("res://assets/people/pedestrian.glb").instantiate()
 	else:
 		var box = MeshInstance3D.new()
@@ -239,3 +248,12 @@ func spawn_mission_prop():
 		mission_prop = box
 	city_ref.add_child(mission_prop)
 	mission_prop.position = pickup+Vector3(2.5,0.4,0)
+
+func cancel_job():
+	if phase == 0: return
+	phase = 0
+	passenger_onboard = false
+	marker.visible = false
+	if is_instance_valid(mission_prop): mission_prop.queue_free()
+	persist_economy()
+	update_status()
