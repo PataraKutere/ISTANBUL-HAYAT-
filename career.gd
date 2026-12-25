@@ -29,6 +29,7 @@ var service_requested = false
 var stations: Array[Vector3] = []
 var city_ref: Node3D
 var mission_prop: Node3D
+var stretcher: Node3D
 var service_prop_start: Vector3
 var service_animating = false
 var passenger_onboard = false
@@ -253,6 +254,9 @@ func tick(position: Vector3, speed: float):
 				for ap in mission_prop.find_children("*","AnimationPlayer",true,false):
 					if not ap.assigned_animation.is_empty():
 						ap.seek(fmod(service_dwell, maxf(0.1,ap.current_animation_length)),true)
+			if kind == "Ambulans" and phase == 1 and is_instance_valid(stretcher):
+				var target_local: Vector3 = mission_prop.to_local(city_ref.player.to_global(Vector3(0,0,-2.0)))
+				stretcher.position = Vector3.ZERO.lerp(target_local,clampf(service_dwell/required,0.0,1.0))
 			service_dwell += dt
 			if service_dwell < required:
 				update_status(distance)
@@ -306,6 +310,7 @@ func tick(position: Vector3, speed: float):
 			save.set_value("career","fuel",fuel)
 			save.save("user://career.cfg")
 	else:
+		if is_instance_valid(stretcher): stretcher.position = Vector3.ZERO
 		if service_animating and is_instance_valid(mission_prop):
 			if phase == 2: mission_prop.position = Vector3(0,0.8,-1.2)
 			else: mission_prop.global_position = service_prop_start
@@ -387,6 +392,29 @@ func spawn_mission_prop():
 		mission_prop = box
 	city_ref.add_child(mission_prop)
 	mission_prop.position = pickup+Vector3(2.5,0.4,0)
+	if kind == "Ambulans":
+		stretcher = Node3D.new()
+		mission_prop.add_child(stretcher)
+		var bed = MeshInstance3D.new()
+		var bed_mesh = BoxMesh.new()
+		bed_mesh.size = Vector3(0.65,0.12,1.9)
+		bed.mesh = bed_mesh
+		bed.position = Vector3(0.85,0.55,0)
+		var fabric = StandardMaterial3D.new()
+		fabric.albedo_color = Color(0.95,0.45,0.08)
+		bed.material_override = fabric
+		stretcher.add_child(bed)
+		for x in [0.62,1.08]:
+			for z in [-0.65,0.65]:
+				var wheel = MeshInstance3D.new()
+				var tire = CylinderMesh.new()
+				tire.top_radius = 0.12
+				tire.bottom_radius = 0.12
+				tire.height = 0.08
+				wheel.mesh = tire
+				wheel.rotation.z = PI/2
+				wheel.position = Vector3(x,0.12,z)
+				stretcher.add_child(wheel)
 	if kind in ["Ambulans","Polis"]:
 		for ap in mission_prop.find_children("*","AnimationPlayer",true,false):
 			for clip in ap.get_animation_list():
