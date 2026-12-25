@@ -14,6 +14,7 @@ var shared_asphalt: NoiseTexture2D
 var pedestrian_actors: Array[Node3D] = []
 var pedestrian_routes: Array = []
 var pedestrian_clock = 0.0
+var pedestrian_update_accumulator = 0.0
 func _process(_delta):
 	update_pedestrians(_delta)
 	if is_instance_valid(follow_camera) and is_instance_valid(player):
@@ -613,6 +614,9 @@ func setup_pedestrians(roads):
 func update_pedestrians(delta):
 	if pedestrian_actors.is_empty() or not is_instance_valid(player): return
 	pedestrian_clock += delta
+	pedestrian_update_accumulator += delta
+	if pedestrian_update_accumulator < 0.05: return
+	pedestrian_update_accumulator = 0.0
 	for i in range(pedestrian_actors.size()):
 		var route = pedestrian_routes[(i*17)%pedestrian_routes.size()]
 		var a: Vector3 = route[0]
