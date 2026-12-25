@@ -547,6 +547,18 @@ func build_chunk(records):
 		plaster.color_ramp = ramp
 		shared_plaster = plaster
 	wallmat.albedo_texture = shared_plaster
+	wallmat.normal_enabled = true
+	if not shared_plaster.has_meta("normal_map"):
+		var bump = NoiseTexture2D.new()
+		bump.width = 128
+		bump.height = 128
+		bump.seamless = true
+		bump.as_normal_map = true
+		bump.bump_strength = 2.0
+		bump.noise = shared_plaster.noise
+		shared_plaster.set_meta("normal_map",bump)
+	wallmat.normal_texture = shared_plaster.get_meta("normal_map")
+	wallmat.normal_scale = 0.35
 	wallmat.uv1_triplanar = true
 	wallmat.uv1_scale = Vector3.ONE*0.5
 	wallmat.roughness = 0.9
@@ -666,6 +678,17 @@ func build_road_chunk(records):
 		asphalt.noise = asphalt_noise
 		shared_asphalt = asphalt
 	mat.albedo_texture = shared_asphalt
+	if not shared_asphalt.has_meta("normal_map"):
+		var bump = NoiseTexture2D.new()
+		bump.width = 128
+		bump.height = 128
+		bump.seamless = true
+		bump.as_normal_map = true
+		bump.noise = shared_asphalt.noise
+		shared_asphalt.set_meta("normal_map",bump)
+	mat.normal_enabled = true
+	mat.normal_texture = shared_asphalt.get_meta("normal_map")
+	mat.normal_scale = 0.25
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE*0.8
 	mat.roughness = 0.96
