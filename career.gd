@@ -23,6 +23,7 @@ var points: Array[Vector3] = []
 var status: Label
 var marker: MeshInstance3D
 var bearing: String = ""
+var navigation_label: Label3D
 var stations: Array[Vector3] = []
 var city_ref: Node3D
 var mission_prop: Node3D
@@ -150,6 +151,11 @@ func setup(roads, terrain, city):
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	marker.material_override = mat
 	city.add_child(marker)
+	navigation_label = Label3D.new()
+	navigation_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	navigation_label.font_size = 48
+	navigation_label.position = Vector3.UP*3.0
+	marker.add_child(navigation_label)
 	marker.visible = false
 	update_status()
 func start_job(title: String, origin: Vector3):
@@ -205,7 +211,7 @@ func tick(position: Vector3, speed: float):
 	var now = Time.get_ticks_msec()
 	var dt = clampf(float(now-last_tick_ms)/1000.0,0.0,0.2)
 	last_tick_ms = now
-	if has_last_position and speed > 2.0:
+	if has_last_position and speed > 2.0 and (not is_instance_valid(city_ref) or not city_ref.on_foot):
 		var distance_traveled = position.distance_to(last_position)
 		if distance_traveled < 10.0 and (not is_instance_valid(city_ref) or not city_ref.on_foot): fuel = maxf(0.0,fuel-distance_traveled*0.003)
 	last_position = position
@@ -265,6 +271,8 @@ func tick(position: Vector3, speed: float):
 		stop_dwell = 0.0
 	update_status(distance)
 func update_status(distance: float = 0.0):
+	if is_instance_valid(navigation_label) and phase != 0:
+		navigation_label.text = "%s\n%d m" % [mission_instruction(),roundi(distance)]
 	if is_instance_valid(bank_label): bank_label.text = "Banka: %d TL" % bank_balance
 	for button in mission_buttons:
 		button.disabled = phase != 0
