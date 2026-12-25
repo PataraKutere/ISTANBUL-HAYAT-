@@ -9,6 +9,8 @@ var follow_camera: Camera3D
 var spawn_position: Vector3
 var spawn_ready = false
 var last_chunk = Vector2i(99999,99999)
+var shared_plaster: NoiseTexture2D
+var shared_asphalt: NoiseTexture2D
 func _process(_delta):
 	if is_instance_valid(follow_camera) and is_instance_valid(player):
 		var forward = player.global_transform.basis.z
@@ -179,7 +181,8 @@ func build_chunk(records):
 	ramp.set_color(0,Color(0.72,0.70,0.67))
 	ramp.set_color(1,Color(1.0,0.98,0.94))
 	plaster.color_ramp = ramp
-	wallmat.albedo_texture = plaster
+	if shared_plaster == null: shared_plaster = plaster
+	wallmat.albedo_texture = shared_plaster
 	wallmat.uv1_triplanar = true
 	wallmat.uv1_scale = Vector3.ONE*0.5
 	wallmat.roughness = 0.9
@@ -274,7 +277,8 @@ func build_road_chunk(records):
 	asphalt.height = 128
 	asphalt.seamless = true
 	asphalt.noise = asphalt_noise
-	mat.albedo_texture = asphalt
+	if shared_asphalt == null: shared_asphalt = asphalt
+	mat.albedo_texture = shared_asphalt
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE*0.8
 	mat.roughness = 0.96
