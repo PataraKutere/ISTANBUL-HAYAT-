@@ -1,0 +1,52 @@
+name: Android map build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Import and validate real OSM
+        run: |
+          python3 tools/import_osm.py
+          python3 -c 'import json; d=json.load(open("data/kayisdagi.json")); assert len(d["roads"])>100 and len(d["buildings"])>100; print(len(d["roads"]),len(d["buildings"]))'
+      - name: Godot and templates
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable
+          wget -q "$base/Godot_v4.4.1-stable_linux.x86_64.zip"
+          unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
+          sudo install Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+          wget -q "$base/Godot_v4.4.1-stable_export_templates.tpz"
+          unzip -q Godot_v4.4.1-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/4.4.1.stable
+      - name: Configure SDK and debug signing
+        run: |
+          mkdir -p ~/.config/godot ~/.android build
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname CN=AndroidDebug
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Import and smoke test
+        run: |
+          godot --headless --editor --path . --import
+          godot --headless --path . --quit-after 5 2>&1 | tee smoke.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Missing real OSM data' smoke.log
+      - name: Export APK
+        run: |
+          godot --headless --path . --export-debug Android build/istanbul.apk
+          test -s build/istanbul.apk
+          unzip -l build/istanbul.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          sha256sum build/istanbul.apk > build/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: istanbul-arm64
+          path: build/
