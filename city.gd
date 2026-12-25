@@ -423,6 +423,31 @@ func add_street_details(parent: Node3D, positions: Array[Vector3]):
 			t.y = terrain.height(t.x,t.z)
 			trees.append(t)
 	add_detail_instances(parent,head,heads,Color(0.75,0.76,0.69),0.0,180.0)
+	var sign_posts: Array[Vector3] = []
+	for p in positions:
+		if posmod(floori(p.x+p.z),11) != 0: continue
+		var q = p+Vector3(1.0,0,0)
+		q.y = terrain.height(q.x,q.z)
+		sign_posts.append(q)
+	var post = CylinderMesh.new()
+	post.top_radius = 0.035
+	post.bottom_radius = 0.035
+	post.height = 2.2
+	add_detail_instances(parent,post,sign_posts,Color(0.5,0.5,0.5),1.1,100.0)
+	var sign = CylinderMesh.new()
+	sign.top_radius = 0.29
+	sign.bottom_radius = 0.29
+	sign.height = 0.055
+	for p in sign_posts:
+		var plate = MeshInstance3D.new()
+		plate.mesh = sign
+		plate.rotation.x = PI/2
+		plate.position = p+Vector3.UP*2.15
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.8,0.8,0.8)
+		plate.material_override = mat
+		plate.visibility_range_end = 100.0
+		parent.add_child(plate)
 	add_detail_instances(parent,trunk,trees,Color(0.28,0.18,0.10),1.25,140.0)
 	add_detail_instances(parent,crown,trees,Color(0.22,0.39,0.15),3.2,90.0)
 	var far_crown = SphereMesh.new()
