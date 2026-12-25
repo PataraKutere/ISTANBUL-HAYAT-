@@ -7,7 +7,7 @@ func run_test():
 	var ground = StaticBody3D.new()
 	var collision = CollisionShape3D.new()
 	var box = BoxShape3D.new()
-	box.size = Vector3(500,1,500)
+	box.size = Vector3(2000,1,2000)
 	collision.shape = box
 	ground.add_child(collision)
 	ground.position.y = -0.5
@@ -69,11 +69,15 @@ func run_test():
 	var t100 = -1.0
 	for frame in range(1200):
 		await physics_frame
-		var kmh = car.linear_velocity.length()*3.6
+		var kmh = Vector2(car.linear_velocity.x,car.linear_velocity.z).length()*3.6
 		peak = maxf(peak,kmh)
 		if kmh >= 60.0 and t60 < 0.0: t60 = frame/60.0
 		if kmh >= 100.0 and t100 < 0.0: t100 = frame/60.0
 	print("Measured peak km/h: ",peak,"; 0-60 seconds: ",t60,"; 0-100 seconds: ",t100)
+	if peak > 180.0:
+		push_error("Exploration speed limiter regression")
+		quit(1)
+		return
 	if t60 < 0.0 or t100 < 0.0:
 		push_error("Acceleration target not reached in 20 seconds")
 		quit(1)
