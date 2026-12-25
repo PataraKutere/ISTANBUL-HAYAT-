@@ -625,6 +625,19 @@ func build_chunk(records):
 							trim.set_normal(Vector3.UP)
 							trim.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
 							trim_count += 1
+						var front = c+y
+						for post in range(7):
+							var base = front+tangent*(-0.85+float(post)*1.7/6.0)
+							var edge = tangent*0.025
+							for v in [base-edge,base+edge,base+edge+Vector3.UP*0.95,base-edge,base+edge+Vector3.UP*0.95,base-edge+Vector3.UP*0.95]:
+								trim.set_normal(normal)
+								trim.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
+								trim_count += 1
+						var rail = front+Vector3.UP*0.95
+						for v in [rail-x,rail+x,rail+x+Vector3.UP*0.07,rail-x,rail+x+Vector3.UP*0.07,rail-x+Vector3.UP*0.07]:
+							trim.set_normal(normal)
+							trim.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
+							trim_count += 1
 		var polygon = PackedVector2Array()
 		for i in range(p.size()-1):
 			polygon.append(Vector2(p[i][0],p[i][1]))
