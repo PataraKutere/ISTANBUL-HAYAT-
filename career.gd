@@ -19,7 +19,10 @@ var points: Array[Vector3] = []
 var status: Label
 var marker: MeshInstance3D
 var bearing: String = ""
+var stations: Array[Vector3] = []
+var city_ref: Node3D
 func setup(roads, terrain, city):
+	city_ref = city
 	for road in roads:
 		if road.tags.get("highway","") not in ["residential","secondary","tertiary"]: continue
 		for i in range(road.points.size()-1):
@@ -29,6 +32,17 @@ func setup(roads, terrain, city):
 			var p = (a+b)*0.5
 			if absf(p.x)>700 or absf(p.y)>650: continue
 			points.append(Vector3(p.x,terrain.height(p.x,p.y)+0.3,p.y))
+	for p in points:
+		var separated = true
+		for station in stations:
+			if station.distance_to(p)<250.0: separated = false
+		if separated and stations.size()<8:
+			stations.append(p)
+			var sign = Label3D.new()
+			sign.text = "YAKIT"
+			sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			city.add_child(sign)
+			sign.position = p+Vector3.UP*3.0
 	var save = ConfigFile.new()
 	if save.load("user://career.cfg") == OK:
 		balance = maxi(0,int(save.get_value("career","balance",0)))
@@ -64,7 +78,7 @@ func setup(roads, terrain, city):
 	refuel.text = "Yakıt al (100 TL)"
 	panel.add_child(refuel)
 	refuel.pressed.connect(func():
-		if balance >= 100 and fuel < 99.0:
+		if balance >= 100 and fuel < 99.0 and near_station(city.player.global_position) and city.player.linear_velocity.length()<1.0:
 			balance -= 100
 			fuel = 100.0
 			persist_economy()
@@ -117,7 +131,9 @@ func tick(position: Vector3, speed: float):
 		if distance_traveled < 10.0: fuel = maxf(0.0,fuel-distance_traveled*0.003)
 	last_position = position
 	has_last_position = true
-	if phase == 0: return
+	if phase == 0:
+		update_status()
+		return
 	var target = pickup if phase == 1 else destination
 	var distance = Vector2(position.x-target.x,position.z-target.z).length()
 	var angle = atan2(target.x-position.x,-(target.z-position.z))
@@ -135,6 +151,7 @@ func tick(position: Vector3, speed: float):
 			phase = 0
 			marker.visible = false
 			var save = ConfigFile.new()
+			save.load("user://career.cfg")
 			save.set_value("career","balance",balance)
 			save.set_value("career","completed",completed)
 			save.set_value("career","experience",experience)
@@ -181,3 +198,8 @@ func buy_property(kind: String, price: int) -> bool:
 	persist_economy()
 	update_status()
 	return true
+
+func near_station(position: Vector3) -> bool:
+	for p in stations:
+		if p.distance_to(position)<12.0: return true
+	return false
