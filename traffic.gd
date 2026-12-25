@@ -81,7 +81,8 @@ func setup(roads, terrain = null):
 		car.add_child(collision)
 		car.sync_to_physics = false
 		add_child(car)
-		car.position = points[0]
+		car.position = points[0] + (points[1]-points[0]).normalized().cross(Vector3.UP)*1.4
+		car.rotation.y = atan2(points[1].x-points[0].x,points[1].z-points[0].z)
 		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":road.nodes,"speed":0.0,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
 func _physics_process(delta):
 	elapsed += delta
@@ -143,12 +144,28 @@ func _physics_process(delta):
 						occupied = true
 						break
 			var blocked = occupied or not car.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+			var travel = heading.normalized()
+			var lateral = travel.cross(Vector3.UP)
+			for other in agents:
+				if other.node == car: continue
+				var separation = other.node.global_position-car.global_position
+				var ahead = separation.dot(travel)
+				if ahead > 0.0 and ahead < 5.0+float(a.speed)*1.2 and absf(separation.dot(lateral)) < 2.1:
+					blocked = true
+					break
+			for side in [-0.75,0.75]:
+				var start = car.global_position+lateral*side
+				var probe = PhysicsRayQueryParameters3D.create(start,start+travel*maxf(5.5,float(a.speed)*1.5))
+				probe.exclude = [car.get_rid()]
+				if not car.get_world_3d().direct_space_state.intersect_ray(probe).is_empty():
+					blocked = true
+					break
 			var desired = 0.0 if blocked else float(a.cruise)
 			if offset.length() < 8.0:
 				desired = minf(desired,3.5)
 			a.speed = move_toward(float(a.speed),desired,delta*(8.0 if blocked else 2.5))
 			if not blocked:
 				var facing = car.global_transform.basis.z.normalized()
-				if facing.dot(heading.normalized()) > 0.75:
+				if facing.dot(heading.normalized()) > 0.94:
 					car.position = car.position.move_toward(target,float(a.speed)*delta)
 				if elevation != null: car.position.y = elevation.height(car.position.x,car.position.z)+0.8
