@@ -130,7 +130,7 @@ func _physics_process(delta):
 		else:
 			var heading = Vector3(offset.x,0.0,offset.z)
 			if heading.length_squared() > 0.01:
-				car.rotation.y = lerp_angle(car.rotation.y,atan2(-heading.x,-heading.z),minf(1.0,delta*5.0))
+				car.rotation.y = lerp_angle(car.rotation.y,atan2(heading.x,heading.z),minf(1.0,delta*5.0))
 			var query = PhysicsRayQueryParameters3D.create(car.global_position,car.global_position+offset.normalized()*maxf(5.0,float(a.speed)*1.4))
 			query.exclude = [car.get_rid()]
 			var occupied = false
@@ -148,5 +148,7 @@ func _physics_process(delta):
 				desired = minf(desired,3.5)
 			a.speed = move_toward(float(a.speed),desired,delta*(8.0 if blocked else 2.5))
 			if not blocked:
-				car.position = car.position.move_toward(target,float(a.speed)*delta)
+				var facing = car.global_transform.basis.z.normalized()
+				if facing.dot(heading.normalized()) > 0.75:
+					car.position = car.position.move_toward(target,float(a.speed)*delta)
 				if elevation != null: car.position.y = elevation.height(car.position.x,car.position.z)+0.8
