@@ -155,6 +155,9 @@ func build_chunk(records):
 	var windows = SurfaceTool.new()
 	windows.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var window_count = 0
+	var doors = SurfaceTool.new()
+	doors.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var door_count = 0
 	var wallmat = StandardMaterial3D.new()
 	wallmat.albedo_color = Color(0.65,0.61,0.55)
 	wallmat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -173,6 +176,14 @@ func build_chunk(records):
 			if length < 2.0: continue
 			var tangent = (b-a).normalized()
 			var normal = tangent.cross(Vector3.UP)
+			if i == 0 and length >= 2.5:
+				var center = (a+b)*0.5+normal*0.055
+				var l = center-tangent*0.65
+				var q = center+tangent*0.65
+				for v in [l,q,q+Vector3.UP*2.3,l,q+Vector3.UP*2.3,l+Vector3.UP*2.3]:
+					doors.set_normal(normal)
+					doors.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
+					door_count += 1
 			for floor_index in range(mini(12,int(h/3.0))):
 				for column in range(mini(20,int(length/2.5))):
 					var center = a+tangent*(column+0.5)*2.5+Vector3.UP*(floor_index*3.0+1.65)+normal*0.035
@@ -202,6 +213,14 @@ func build_chunk(records):
 		glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 		facade.material_override = glass
 		buildings.add_child(facade)
+	if door_count > 0:
+		var entrances = MeshInstance3D.new()
+		entrances.mesh = doors.commit()
+		var door_mat = StandardMaterial3D.new()
+		door_mat.albedo_color = Color(0.22,0.14,0.09)
+		door_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		entrances.material_override = door_mat
+		buildings.add_child(entrances)
 	return buildings
 
 func build_road_chunk(records):
