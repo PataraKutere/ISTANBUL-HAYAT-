@@ -11,7 +11,25 @@ var speed_label: Label
 var rollover_time: float = 0.0
 var vehicle_model: Node3D
 var fallback_visuals: Array[Node3D] = []
+var motor_audio: AudioStreamPlayer3D
 func _ready():
+	motor_audio = AudioStreamPlayer3D.new()
+	var wave = AudioStreamWAV.new()
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate = 22050
+	var samples = PackedByteArray()
+	samples.resize(44100)
+	for i in range(22050):
+		var t = float(i)/22050.0
+		var value = sin(TAU*45.0*t)*0.5+sin(TAU*90.0*t)*0.25+sin(TAU*135.0*t)*0.12
+		samples.encode_s16(i*2,int(value*9000))
+	wave.data = samples
+	wave.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wave.loop_end = 22050
+	motor_audio.stream = wave
+	motor_audio.volume_db = -20.0
+	add_child(motor_audio)
+	motor_audio.play()
 	mass = 1000
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0,-0.48,0)
@@ -131,6 +149,9 @@ func _physics_process(delta):
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
 	var horizontal = Vector3(linear_velocity.x,0,linear_velocity.z)
 	var speed = horizontal.length()
+	if is_instance_valid(motor_audio):
+		motor_audio.pitch_scale = lerpf(0.85,2.8,clampf(speed/38.0,0.0,1.0))
+		motor_audio.volume_db = lerpf(-24.0,-12.0,clampf(speed/30.0,0.0,1.0))
 	var signed_speed = horizontal.dot(global_transform.basis.z.normalized())
 	if gas: reverse_engaged = false
 	elif stop and speed < 0.7: reverse_engaged = true
