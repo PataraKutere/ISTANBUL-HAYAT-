@@ -50,12 +50,13 @@ func _physics_process(delta):
 	forward.y = 0
 	forward = forward.normalized()
 	var direction = (forward*z+forward.cross(Vector3.UP)*x).limit_length()
-	velocity.x = direction.x*3.5
-	velocity.z = direction.z*3.5
+	var target_speed = 3.5
+	velocity.x = move_toward(velocity.x,direction.x*target_speed,delta*14.0)
+	velocity.z = move_toward(velocity.z,direction.z*target_speed,delta*14.0)
 	velocity.y = -0.5 if is_on_floor() else velocity.y-9.8*delta
 	move_and_slide()
 	if direction.length()>0.1:
-		rotation.y = atan2(direction.x,direction.z)
+		rotation.y = lerp_angle(rotation.y,atan2(direction.x,direction.z),minf(1.0,delta*12.0))
 		if animation and not clip.is_empty() and not animation.is_playing(): animation.play(clip)
 	elif animation:
 		animation.pause()
@@ -71,3 +72,4 @@ func _input(event):
 			stick = Vector2.ZERO
 	elif event is InputEventScreenDrag and event.index == touch_id:
 		stick = ((event.position-stick_origin)/70.0).limit_length()
+		if stick.length() < 0.12: stick = Vector2.ZERO
