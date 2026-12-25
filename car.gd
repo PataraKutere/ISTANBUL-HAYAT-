@@ -2,6 +2,7 @@ extends VehicleBody3D
 var held = {}
 var exploration_mode = false
 var reverse_engaged = false
+var fuel_available = true
 var imported_wheels: Array[Node3D] = []
 var wheel_rest = {}
 var wheel_spin = 0.0
@@ -138,7 +139,7 @@ func _physics_process(delta):
 	if stop and not gas and reverse_engaged:
 		engine_force = -1400.0 if speed < 7.0 else 0.0
 	brake = 180.0 if (stop and not reverse_engaged) or (gas and signed_speed < -0.7) else 0.0
-	if brake > 0.0: engine_force = 0.0
+	if brake > 0.0 or not fuel_available: engine_force = 0.0
 	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.38,0.065,clampf(speed/12.0,0.0,1.0)),delta*1.4)
 	var up = global_transform.basis.y.normalized()
 	var correction = up.cross(Vector3.UP)
