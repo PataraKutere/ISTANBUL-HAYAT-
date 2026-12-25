@@ -127,7 +127,7 @@ func setup(roads, terrain, city):
 	update_status()
 func start_job(title: String, origin: Vector3):
 	if phase != 0 or points.size()<2: return
-	if city_ref.on_foot and title != "Kurye":
+	if is_instance_valid(city_ref) and city_ref.on_foot and title != "Kurye":
 		status.text = "Bu meslek için araca binmelisin."
 		return
 	var nearest = INF
@@ -188,7 +188,7 @@ func tick(position: Vector3, speed: float):
 	var distance = Vector2(position.x-target.x,position.z-target.z).length()
 	var angle = atan2(target.x-position.x,-(target.z-position.z))
 	bearing = ["K","KD","D","GD","G","GB","B","KB"][posmod(roundi(angle/(PI/4.0)),8)]
-	if distance<5.0 and speed<1.5 and (not city_ref.on_foot or kind == "Kurye"):
+	if distance<5.0 and speed<1.5 and (not is_instance_valid(city_ref) or not city_ref.on_foot or kind == "Kurye"):
 		if not route_stops.is_empty():
 			stop_dwell += dt
 			if stop_dwell < 2.0:
