@@ -1,5 +1,6 @@
 extends VehicleBody3D
 var held = {}
+var speed_label: Label
 func _ready():
 	mass = 1000
 	var shape = CollisionShape3D.new()
@@ -32,6 +33,10 @@ func _ready():
 			wheel.add_child(visual)
 	var layer = CanvasLayer.new()
 	add_child(layer)
+	speed_label = Label.new()
+	speed_label.position = Vector2(24,24)
+	speed_label.add_theme_font_size_override("font_size",32)
+	layer.add_child(speed_label)
 	for spec in [["Sol",Vector2(85,620)],["Sağ",Vector2(220,620)],["Gaz",Vector2(1190,490)],["Fren",Vector2(1190,620)]]:
 		var button = TouchScreenButton.new()
 		var rect = RectangleShape2D.new()
@@ -52,6 +57,10 @@ func _physics_process(delta):
 	var stop = Input.is_physical_key_pressed(KEY_S) or held.get("Fren",false)
 	var left = Input.is_physical_key_pressed(KEY_A) or held.get("Sol",false)
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
-	engine_force = 110.0 if gas and not stop and linear_velocity.length() < 28.0 else 0.0
-	brake = 30.0 if stop else 0.0
+	var speed = linear_velocity.length()
+	speed_label.text = "%d km/sa" % roundi(speed*3.6)
+	engine_force = 110.0 if gas and not stop and speed < 28.0 else 0.0
+	if stop and not gas and speed < 0.7:
+		engine_force = -45.0
+	brake = 30.0 if stop and engine_force >= 0.0 else 0.0
 	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.45,0.12,clampf(linear_velocity.length()/25.0,0.0,1.0)),delta*2)
