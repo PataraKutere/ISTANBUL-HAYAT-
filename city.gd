@@ -68,7 +68,7 @@ func _ready():
 				var mid = (p+q)*0.5
 				var k = Vector2i(floori(mid.x/128.0),floori(mid.y/128.0))
 				if not road_chunks.has(k): road_chunks[k] = []
-				road_chunks[k].append({"points":[[p.x,p.y],[q.x,q.y]],"tags":road.tags})
+				road_chunks[k].append({"points":[[p.x,p.y],[q.x,q.y]],"tags":road.tags,"junction_start":j==0,"junction_end":j==count-1})
 	for building in data.buildings:
 		var p = building.points[0]
 		var key = Vector2i(floori(p[0]/128.0),floori(p[1]/128.0))
@@ -299,7 +299,10 @@ func build_road_chunk(records):
 	for road in records:
 		if road.tags.get("highway","") in ["footway","path","steps"]: continue
 		var radius = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
-		for p in road.points:
+		for endpoint in range(road.points.size()):
+			if endpoint == 0 and not road.get("junction_start",true): continue
+			if endpoint == 1 and not road.get("junction_end",true): continue
+			var p = road.points[endpoint]
 			var key = Vector2(p[0],p[1])
 			junctions[key] = maxf(junctions.get(key,0.0),radius)
 	for key in junctions:
@@ -353,7 +356,7 @@ func build_road_chunk(records):
 		if road.tags.get("highway","") not in ["primary","secondary","tertiary","residential"]: continue
 		var a = Vector3(road.points[0][0],0,road.points[0][1])
 		var b = Vector3(road.points[1][0],0,road.points[1][1])
-		if a.distance_to(b) < 8.0: continue
+		if a.distance_to(b) < 2.0: continue
 		var p = (a+b)*0.5+(b-a).normalized().cross(Vector3.UP)*4.5
 		if posmod(floori(p.x/12.0)+floori(p.z/12.0),3) != 0: continue
 		p.y = terrain.height(p.x,p.z)+2.75
