@@ -219,7 +219,7 @@ func tick(position: Vector3, speed: float):
 				return
 			balance += reward
 			completed += 1
-			experience += 25
+			experience += 25 + mini(75,roundi(reward/20.0))
 			career_counts[kind] = int(career_counts.get(kind,0))+1
 			total_earned += reward
 			phase = 0
@@ -239,7 +239,7 @@ func tick(position: Vector3, speed: float):
 		stop_dwell = 0.0
 	update_status(distance)
 func update_status(distance: float = 0.0):
-	status.text = "Bakiye: %d TL | Görev: %d | Seviye: %d" % [balance,completed,1+floori(experience/100.0)]
+	status.text = "Bakiye: %d TL | Görev: %d | Seviye: %d | XP: %d/100" % [balance,completed,1+floori(experience/100.0),experience%100]
 	status.text += " | Yakıt: %d%%" % roundi(fuel)
 	if passenger_onboard: status.text += " | Yolcu araçta"
 	if phase != 0:
