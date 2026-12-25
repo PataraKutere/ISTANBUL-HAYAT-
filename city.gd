@@ -23,6 +23,22 @@ func _ready():
 			if a.distance_to(b)<0.01: continue
 			for v in [a-d,b-d,b+d,a-d,b+d,a+d]:
 				mesh.surface_add_vertex(v)
+	# Fill shared road nodes with junction fans.
+	var junctions = {}
+	for road in data.roads:
+		if road.tags.get("highway","") in ["footway","path","steps"]: continue
+		var radius = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
+		for p in road.points:
+			var key = Vector2(p[0],p[1])
+			junctions[key] = maxf(junctions.get(key,0.0),radius)
+	for key in junctions:
+		var center = Vector3(key.x,0.031,key.y)
+		var radius = junctions[key]
+		for j in range(12):
+			var a = TAU*j/12.0
+			var b = TAU*(j+1)/12.0
+			for v in [center,center+Vector3(cos(a),0,sin(a))*radius,center+Vector3(cos(b),0,sin(b))*radius]:
+				mesh.surface_add_vertex(v)
 	mesh.surface_end()
 	var instance = MeshInstance3D.new()
 	instance.mesh = mesh
