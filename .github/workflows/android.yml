@@ -96,7 +96,16 @@ jobs:
           godot --headless --path . --quit-after 5 2>&1 | tee smoke.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Missing real OSM data|Missing SRTM terrain' smoke.log
       - name: Vehicle physics regression
-        run: godot --headless --path . --script res://tests/vehicle_test.gd
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/vehicle_test.gd 2>&1 | tee build/vehicle-test.log
+      - name: Upload vehicle measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vehicle-measurements
+          path: build/vehicle-test.log
+          if-no-files-found: ignore
       - name: SRTM terrain physics regression
         run: godot --headless --path . --script res://tests/terrain_test.gd
       - name: Traffic signal regression
