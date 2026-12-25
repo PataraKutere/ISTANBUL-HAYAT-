@@ -845,6 +845,7 @@ func toggle_home():
 			player.linear_velocity = Vector3.ZERO
 			player.angular_velocity = Vector3.ZERO
 			garage_car_inside = false
+			player.indoor_mode = false
 		walker.global_position = property_return
 		walker.velocity = Vector3.ZERO
 		inside_property = false
@@ -901,6 +902,7 @@ func toggle_garage():
 	garage_mode = true
 	garage_car_return = player.global_transform
 	garage_car_inside = true
+	player.indoor_mode = true
 	player.global_position = property_room.global_position+Vector3(0,0.7,0)
 	player.rotation = Vector3.ZERO
 	for slot in range(2):
