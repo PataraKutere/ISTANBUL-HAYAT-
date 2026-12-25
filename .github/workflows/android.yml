@@ -220,6 +220,33 @@ jobs:
         run: godot --headless --path . --script res://tests/chunk_test.gd
       - name: Real city spawn regression
         run: timeout 120 godot --headless --path . --script res://tests/spawn_test.gd
+      - name: Traffic heading regression
+        run: |
+          cat > /tmp/heading_test.gd <<'EOF'
+          extends SceneTree
+          func _initialize():
+              call_deferred("run")
+          func run():
+              for path in ["res://assets/vehicles/sedan.glb","res://assets/vehicles/suv.glb"]:
+                  var model = load(path).instantiate()
+                  root.add_child(model)
+                  preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.8)
+                  var bounds = preload("res://assets/vehicle_fit.gd").bounds(model,model)
+                  var fitted = model.transform*bounds
+                  if absf(fitted.size.z-4.0)>0.05 or fitted.size.z<fitted.size.x:
+                      push_error("Invalid longitudinal vehicle axis: "+path)
+                      quit(1)
+                      return
+                  model.free()
+              for heading in [Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT]:
+                  var facing = Basis(Vector3.UP,atan2(heading.x,heading.z)).z
+                  if facing.dot(heading)<0.99:
+                      quit(1)
+                      return
+              print("Sedan/SUV longitudinal axis and traffic heading passed")
+              quit(0)
+          EOF
+          godot --headless --path . --script /tmp/heading_test.gd
       - name: Offline navigation regression
         run: |
           cat > /tmp/navigation_test.gd <<'EOF'
