@@ -215,6 +215,11 @@ func _ready():
 	gallery_button.position = Vector2(24,420)
 	layer.add_child(gallery_button)
 	gallery_button.pressed.connect(toggle_gallery)
+	var buy_button = Button.new()
+	buy_button.text = "SUV satın al"
+	buy_button.position = Vector2(220,200)
+	layer.add_child(buy_button)
+	buy_button.pressed.connect(buy_gallery_vehicle)
 	var park_button = Button.new()
 	park_button.text = "Garaja park et"
 	park_button.position = Vector2(24,376)
@@ -944,6 +949,8 @@ func toggle_gallery():
 			preload("res://assets/vehicle_fit.gd").fit(display,4.0,-0.1)
 			display.position = Vector3(-4.0+slot*8.0,0.1,-2)
 		var sign = Label3D.new()
+		sign.add_to_group("gallery_vehicle_sign")
+		sign.set_meta("slot",slot)
 		sign.text = "Sedan - Mevcut" if slot == 0 else ("SUV - Satın alındı" if career.owned_vehicle else "SUV - 10000 TL (Market)")
 		property_room.add_child(sign)
 		sign.position = Vector3(-4.0+slot*8.0,2.0,-2)
@@ -955,3 +962,11 @@ func toggle_gallery():
 	gallery_mode = true
 	walker.global_position = property_room.global_position+Vector3(0,0.2,3)
 	walker.velocity = Vector3.ZERO
+
+func buy_gallery_vehicle():
+	if not gallery_mode or not inside_property or not is_instance_valid(walker): return
+	if walker.global_position.distance_to(property_room.global_position+Vector3(4,0,-2))>5.0: return
+	if career.buy_property("Araç",10000):
+		for sign in get_tree().get_nodes_in_group("gallery_vehicle_sign"):
+			if sign.get_meta("slot",0)==1:
+				sign.text = "SUV - Satın alındı"
