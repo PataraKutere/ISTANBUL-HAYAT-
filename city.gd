@@ -53,10 +53,11 @@ func _process(_delta):
 			player.angular_velocity = Vector3.ZERO
 			player.freeze = false
 func refresh_chunks():
-	var key = Vector2i(floori(player.position.x/128.0),floori(player.position.z/128.0))
+	var focus = walker if on_foot and is_instance_valid(walker) else player
+	var key = Vector2i(floori(focus.position.x/128.0),floori(focus.position.z/128.0))
 	if key == last_chunk: return
 	last_chunk = key
-	terrain.stream_around(player.position.x,player.position.z)
+	terrain.stream_around(focus.position.x,focus.position.z)
 	for old in active_road_chunks.keys():
 		if absi(old.x-key.x)>3 or absi(old.y-key.y)>3:
 			active_road_chunks[old].queue_free()
@@ -714,7 +715,8 @@ func update_pedestrians(delta):
 		var p = a.lerp(b,pingpong(phase,1.0))
 		p.y = terrain.height(p.x,p.z)
 		var actor = pedestrian_actors[i]
-		actor.visible = p.distance_squared_to(player.position)<6400.0
+		var focus = walker if on_foot and is_instance_valid(walker) else player
+		actor.visible = p.distance_squared_to(focus.position)<6400.0
 		var desired_mode = Node.PROCESS_MODE_INHERIT if actor.visible else Node.PROCESS_MODE_DISABLED
 		if actor.process_mode != desired_mode:
 			actor.process_mode = desired_mode
