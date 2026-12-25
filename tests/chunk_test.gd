@@ -11,11 +11,16 @@ func run():
 		quit(1)
 		return
 	var old = city.active_chunks.keys()
-	var destination = city.building_chunks.keys()[0]
+	var destination = city.last_chunk
 	for k in city.building_chunks:
-		if (Vector2(k)-Vector2(city.last_chunk)).length()>6.0:
+		if absi(k.x)<=5 and absi(k.y)<=5 and (Vector2(k)-Vector2(city.last_chunk)).length()>6.0:
 			destination = k
 			break
+	if destination == city.last_chunk:
+		push_error("No distant interior test destination")
+		quit(1)
+		return
+	city.player.freeze = true
 	city.player.position = Vector3(destination.x*128.0+64.0,1000.0,destination.y*128.0+64.0)
 	city.refresh_chunks()
 	if not city.active_chunks.has(destination):
@@ -27,6 +32,18 @@ func run():
 			push_error("Distant chunk retained")
 			quit(1)
 			return
+	await physics_frame
+	await physics_frame
+	var x = destination.x*128.0+64.0
+	var z = destination.y*128.0+64.0
+	var h = city.terrain.height(x,z)
+	var query = PhysicsRayQueryParameters3D.create(Vector3(x,h+2,z),Vector3(x,h-2,z))
+	query.hit_back_faces = true
+	var hit = city.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or absf(hit.position.y-h)>0.5:
+		push_error("Streamed terrain collision missing at interior destination")
+		quit(1)
+		return
 	if not city.terrain.patches.has(destination):
 		push_error("Destination terrain patch missing")
 		quit(1)
