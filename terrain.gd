@@ -1,0 +1,37 @@
+extends Node3D
+var grid = []
+var n = 0
+const X = 111320.0 * 0.754927
+const Z = 111320.0
+func load_grid():
+	var f = FileAccess.open("res://data/elevation.json",FileAccess.READ)
+	if f == null: return false
+	var d = JSON.parse_string(f.get_as_text())
+	n = int(d.size)
+	grid = d.elevation
+	return n > 1 and grid.size() == n*n
+func height(x:float,z:float)->float:
+	if n < 2: return 0.0
+	var u = clampf((x/X+0.01)/0.02,0,1)*(n-1)
+	var v = clampf((0.007-z/Z)/0.014,0,1)*(n-1)
+	var i = mini(int(u),n-2)
+	var j = mini(int(v),n-2)
+	return lerpf(lerpf(float(grid[j*n+i]),float(grid[j*n+i+1]),u-i),lerpf(float(grid[(j+1)*n+i]),float(grid[(j+1)*n+i+1]),u-i),v-j)
+func build():
+	var m = SurfaceTool.new()
+	m.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in range(n-1):
+		for i in range(n-1):
+			for p in [Vector2(i,j),Vector2(i+1,j),Vector2(i+1,j+1),Vector2(i,j),Vector2(i+1,j+1),Vector2(i,j+1)]:
+				var x = (p.x/(n-1)*0.02-0.01)*X
+				var z = (0.007-p.y/(n-1)*0.014)*Z
+				m.add_vertex(Vector3(x,height(x,z),z))
+	m.generate_normals()
+	var instance = MeshInstance3D.new()
+	instance.mesh = m.commit()
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.31,0.39,0.23)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	instance.material_override = mat
+	add_child(instance)
+	instance.create_trimesh_collision()
