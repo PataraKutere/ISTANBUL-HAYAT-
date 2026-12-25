@@ -4,6 +4,7 @@ var elevation = null
 var signals = {}
 var elapsed = 0.0
 var signal_visuals = []
+var visual_clock = 0.0
 func signal_green(axis: int, seconds: float) -> bool:
 	var phase = fmod(seconds, 24.0)
 	return (phase < 10.0 if axis == 0 else phase >= 12.0 and phase < 22.0)
@@ -79,7 +80,11 @@ func setup(roads, terrain = null):
 		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":road.nodes,"speed":0.0,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
 func _physics_process(delta):
 	elapsed += delta
+	visual_clock += delta
+	var refresh_lights = visual_clock >= 0.25
+	if refresh_lights: visual_clock = 0.0
 	for lamp in signal_visuals:
+		if not refresh_lights: break
 		var phase = fmod(elapsed,24.0)
 		var amber = (phase >= 10.0 and phase < 12.0) if lamp.axis == 0 else (phase >= 22.0)
 		var active = 1 if amber else (2 if signal_green(lamp.axis,elapsed) else 0)
