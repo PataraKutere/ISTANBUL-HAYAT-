@@ -9,6 +9,8 @@ var property_room: Node3D
 var property_return: Vector3
 var inside_property = false
 var garage_mode = false
+var garage_car_return: Transform3D
+var garage_car_inside = false
 var gallery_mode = false
 var parking_clock: float = 0.0
 var follow_camera: Camera3D
@@ -65,7 +67,7 @@ func _process(_delta):
 		follow_camera.rotation.z = 0.0
 	if is_instance_valid(player) and spawn_ready:
 		refresh_chunks()
-		if player.position.y < terrain.height(player.position.x,player.position.z)-3.0:
+		if not inside_property and player.position.y < terrain.height(player.position.x,player.position.z)-3.0:
 			player.freeze = true
 			player.position = spawn_position
 			player.linear_velocity = Vector3.ZERO
@@ -791,11 +793,11 @@ func update_pedestrians(delta):
 			actor.rotation.y = atan2(direction.x,direction.z)
 
 func toggle_vehicle():
-	if inside_property: return
+	if inside_property and not garage_mode: return
 	if not on_foot:
 		if player.linear_velocity.length()>1.0: return
 		var side = player.global_position+player.global_transform.basis.x*2.2
-		side.y = terrain.height(side.x,side.z)+0.4
+		side.y = property_room.global_position.y+0.4 if garage_mode else terrain.height(side.x,side.z)+0.4
 		walker = preload("res://walker.gd").new()
 		add_child(walker)
 		walker.global_position = side
@@ -838,6 +840,11 @@ func room_box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color):
 func toggle_home():
 	if not on_foot or not is_instance_valid(walker): return
 	if inside_property:
+		if garage_car_inside:
+			player.global_transform = garage_car_return
+			player.linear_velocity = Vector3.ZERO
+			player.angular_velocity = Vector3.ZERO
+			garage_car_inside = false
 		walker.global_position = property_return
 		walker.velocity = Vector3.ZERO
 		inside_property = false
@@ -892,8 +899,12 @@ func toggle_garage():
 	property_room.add_child(lamp)
 	inside_property = true
 	garage_mode = true
+	garage_car_return = player.global_transform
+	garage_car_inside = true
+	player.global_position = property_room.global_position+Vector3(0,0.7,0)
+	player.rotation = Vector3.ZERO
 	for slot in range(2):
-		if slot == 1 and not career.owned_vehicle: continue
+		if slot == career.active_vehicle or (slot == 1 and not career.owned_vehicle): continue
 		var path = "res://assets/vehicles/sedan.glb" if slot == 0 else "res://assets/vehicles/suv.glb"
 		if ResourceLoader.exists(path):
 			var display = load(path).instantiate()
@@ -904,7 +915,7 @@ func toggle_garage():
 	walker.velocity = Vector3.ZERO
 
 func switch_owned_vehicle():
-	if not garage_mode or not career.owned_vehicle: return
+	if not garage_mode or not on_foot or not career.owned_vehicle: return
 	career.active_vehicle = 1-career.active_vehicle
 	career.persist_economy()
 	apply_vehicle_selection()
