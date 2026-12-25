@@ -9,6 +9,8 @@ var follow_camera: Camera3D
 var spawn_position: Vector3
 var spawn_ready = false
 var career: Node
+var daylight: DirectionalLight3D
+var city_clock: float = 9.0
 var walker: CharacterBody3D
 var on_foot = false
 var exit_button: Button
@@ -21,8 +23,15 @@ var pedestrian_clock = 0.0
 var pedestrian_update_accumulator = 0.0
 func _process(_delta):
 	update_pedestrians(_delta)
+	if is_instance_valid(daylight):
+		city_clock = fposmod(city_clock+_delta/60.0,24.0)
+		var sun_height = sin((city_clock-6.0)*PI/12.0)
+		daylight.rotation_degrees.x = -sun_height*75.0
+		daylight.light_energy = maxf(0.0,sun_height)*1.15
+		daylight.shadow_enabled = sun_height>0.12
 	if is_instance_valid(career) and is_instance_valid(player):
-		career.tick(walker.global_position if on_foot else player.global_position,walker.velocity.length() if on_foot else player.linear_velocity.length())
+		career.tick(walker.global_position if on_foot else player.global_position,0.0 if on_foot else player.linear_velocity.length())
+		player.fuel_available = career.fuel > 0.0
 	if is_instance_valid(follow_camera) and is_instance_valid(player):
 		var subject = walker if on_foot else player
 		var forward = subject.global_transform.basis.z
@@ -109,6 +118,7 @@ func _ready():
 	sun.directional_shadow_max_distance = 85.0
 	sun.light_energy = 1.15
 	add_child(sun)
+	daylight = sun
 	var camera = Camera3D.new()
 	add_child(camera)
 	camera.position = Vector3(0,180,200)
