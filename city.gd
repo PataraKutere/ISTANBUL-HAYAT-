@@ -67,6 +67,8 @@ func _process(_delta):
 		daylight.rotation_degrees.x = -sun_height*75.0
 		daylight.light_energy = maxf(0.0,sun_height)*1.15*(1.0-rain_amount*0.6)
 		daylight.shadow_enabled = sun_height>0.12
+		if is_instance_valid(city_environment):
+			city_environment.ambient_light_energy = lerpf(0.16,0.45,clampf(sun_height,0.0,1.0))
 		if is_instance_valid(player):
 			for lamp in get_tree().get_nodes_in_group("street_lights"):
 				lamp.visible = sun_height<0.15 and lamp.global_position.distance_to(player.global_position)<45.0
@@ -153,6 +155,8 @@ func _ready():
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.75,0.81,0.9)
 	env.ambient_light_energy = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_light_color = Color(0.68,0.76,0.84)
 	world.environment = env
 	city_environment = env
 	add_child(world)
