@@ -64,13 +64,24 @@ func setup(roads, terrain, city):
 		active_vehicle = clampi(int(save.get_value("career","active_vehicle",0)),0,1) if owned_vehicle else 0
 	var layer = CanvasLayer.new()
 	add_child(layer)
+	var shell = PanelContainer.new()
+	shell.position = Vector2(220,40)
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color(0.035,0.06,0.09,0.9)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	shell.add_theme_stylebox_override("panel",style)
+	layer.add_child(shell)
 	var panel = VBoxContainer.new()
-	panel.position = Vector2(220,40)
+	panel.add_theme_constant_override("separation",8)
 	var toggle = Button.new()
-	toggle.text = "Meslek / Market"
+	toggle.text = "Meslekler / Market"
 	layer.add_child(toggle)
 	toggle.position = Vector2(220,0)
-	layer.add_child(panel)
+	shell.add_child(panel)
 	status = Label.new()
 	panel.add_child(status)
 	var row = GridContainer.new()
@@ -79,10 +90,15 @@ func setup(roads, terrain, city):
 	var shop = HBoxContainer.new()
 	panel.add_child(shop)
 	shop.visible = false
-	toggle.pressed.connect(func(): shop.visible = not shop.visible)
+	row.visible = false
+	toggle.pressed.connect(func():
+		row.visible = not row.visible
+		shop.visible = row.visible
+	)
 	for item in [["Ev",15000],["Garaj",5000],["Araç",10000]]:
 		var purchase = Button.new()
 		purchase.text = "%s (%d TL)" % item
+		purchase.custom_minimum_size.y = 44
 		var already_owned = {"Ev":owned_home,"Garaj":owned_garage,"Araç":owned_vehicle}.get(item[0],false)
 		if already_owned:
 			purchase.text = item[0]+" ✓"
@@ -106,6 +122,7 @@ func setup(roads, terrain, city):
 	for title in ["Kurye","Yük","Taksi","Polis","Ambulans","Minibüs","Otobüs"]:
 		var button = Button.new()
 		button.text = title
+		button.custom_minimum_size = Vector2(90,44)
 		row.add_child(button)
 		button.pressed.connect(func():
 			if city.inside_property: return
@@ -140,7 +157,7 @@ func start_job(title: String, origin: Vector3):
 			nearest = d
 			pickup = p
 	if nearest == INF: return
-	var job_level = 1 + int(career_counts.get(title,0))/5
+	var job_level = 1 + floori(float(career_counts.get(title,0))/5.0)
 	var target_length = {"Kurye":180.0,"Yük":500.0,"Taksi":350.0,"Polis":280.0,"Ambulans":420.0,"Minibüs":450.0,"Otobüs":600.0}.get(title,350.0)*minf(1.8,1.0+float(job_level-1)*0.1)
 	var best = INF
 	for p in points:
@@ -183,7 +200,7 @@ func tick(position: Vector3, speed: float):
 	last_tick_ms = now
 	if has_last_position and speed > 2.0:
 		var distance_traveled = position.distance_to(last_position)
-		if distance_traveled < 10.0: fuel = maxf(0.0,fuel-distance_traveled*0.003)
+		if distance_traveled < 10.0 and (not is_instance_valid(city_ref) or not city_ref.on_foot): fuel = maxf(0.0,fuel-distance_traveled*0.003)
 	last_position = position
 	has_last_position = true
 	if phase == 0:
