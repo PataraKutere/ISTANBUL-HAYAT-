@@ -262,8 +262,13 @@ func build_chunk(records):
 		facade.mesh = windows.commit()
 		var glass = StandardMaterial3D.new()
 		glass.albedo_color = Color(0.16,0.25,0.33)
+		glass.roughness = 0.28
+		glass.metallic = 0.12
 		glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 		facade.material_override = glass
+		facade.visibility_range_end = 160.0
+		facade.visibility_range_end_margin = 20.0
+		facade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		buildings.add_child(facade)
 	if door_count > 0:
 		var entrances = MeshInstance3D.new()
@@ -272,6 +277,9 @@ func build_chunk(records):
 		door_mat.albedo_color = Color(0.22,0.14,0.09)
 		door_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		entrances.material_override = door_mat
+		entrances.visibility_range_end = 100.0
+		entrances.visibility_range_end_margin = 15.0
+		entrances.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		buildings.add_child(entrances)
 	if roof_count > 0:
 		var roof = MeshInstance3D.new()
