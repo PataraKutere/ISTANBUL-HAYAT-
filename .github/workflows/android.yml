@@ -19,7 +19,7 @@ jobs:
         id: osm-cache
         with:
           path: data/kayisdagi.json
-          key: kayisdagi-osm-v1
+          key: kayisdagi-osm-v2
       - name: Import and validate real OSM
         run: |
           test -s data/kayisdagi.json || python3 tools/import_osm.py
@@ -28,19 +28,19 @@ jobs:
         if: steps.osm-cache.outputs.cache-hit != 'true'
         with:
           path: data/kayisdagi.json
-          key: kayisdagi-osm-v1
+          key: kayisdagi-osm-v2
       - uses: actions/cache/restore@v4
         id: srtm-cache
         with:
           path: data/elevation.json
-          key: kayisdagi-srtm-v1
+          key: kayisdagi-srtm-v2
       - name: Import SRTM elevation
         run: test -s data/elevation.json || python3 tools/import_elevation.py
       - uses: actions/cache/save@v4
         if: steps.srtm-cache.outputs.cache-hit != 'true'
         with:
           path: data/elevation.json
-          key: kayisdagi-srtm-v1
+          key: kayisdagi-srtm-v2
       - name: Godot and templates
         run: |
           base=https://github.com/godotengine/godot-builds/releases/download/4.7-stable
@@ -103,6 +103,8 @@ jobs:
           python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/rock_large.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="40e1365a43b706bd78c2658b48b189c9a35f8923"'
           curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/building_house.glb -o assets/environment/building_house.glb
           python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/building_house.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="870bf63ab3ddedbaa44e238b2025b98d5426d46e"'
+          mkdir -p assets/environment/Textures
+          curl -fL --retry 3 https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/Textures/colormap.png -o assets/environment/Textures/colormap.png || python3 -c 'import pathlib,struct,zlib; p=pathlib.Path("assets/environment/Textures/colormap.png"); chunk=lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)); p.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(bytes([0,180,180,180])))+chunk(b"IEND",b""))'
           echo "Kenney Nature Kit and City Kit CC0 https://kenney.nl/assets" > assets/environment/LICENSE.txt
       - name: Fetch licensed animated pedestrian
         run: |
