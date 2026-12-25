@@ -20,6 +20,7 @@ func _ready():
 		add_child(model)
 		preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.8)
 		return
+	rotation.y = PI
 	var paint = Color(0.18,0.32,0.52)
 	box(Vector3(1.72,0.58,3.85),Vector3(0,-0.12,0),paint)
 	box(Vector3(1.45,0.56,1.85),Vector3(0,0.43,0.15),Color(0.09,0.15,0.19))
