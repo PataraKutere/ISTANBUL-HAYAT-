@@ -8,6 +8,7 @@ var fuel: float = 100.0
 var owned_home = false
 var owned_garage = false
 var owned_vehicle = false
+var active_vehicle: int = 0
 var last_position: Vector3
 var has_last_position = false
 var phase: int = 0
@@ -60,6 +61,7 @@ func setup(roads, terrain, city):
 		owned_home = bool(save.get_value("career","home",false))
 		owned_garage = bool(save.get_value("career","garage",false))
 		owned_vehicle = bool(save.get_value("career","vehicle",false))
+		active_vehicle = clampi(int(save.get_value("career","active_vehicle",0)),0,1) if owned_vehicle else 0
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var panel = VBoxContainer.new()
@@ -256,6 +258,7 @@ func persist_economy():
 	save.set_value("career","home",owned_home)
 	save.set_value("career","garage",owned_garage)
 	save.set_value("career","vehicle",owned_vehicle)
+	save.set_value("career","active_vehicle",active_vehicle)
 	save.save("user://career.cfg")
 
 func buy_property(kind: String, price: int) -> bool:
