@@ -814,9 +814,20 @@ func build_road_chunk(records):
 		for j in range(24):
 			var a = TAU*j/24.0
 			var b = TAU*(j+1)/24.0
-			for v in [center,center+Vector3(cos(a),0,sin(a))*radius,center+Vector3(cos(b),0,sin(b))*radius]:
-				mesh.surface_set_normal(Vector3.UP)
-				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
+			var da = Vector3(cos(a),0,sin(a))*radius
+			var db = Vector3(cos(b),0,sin(b))*radius
+			var rings = maxi(1,ceili(radius/2.0))
+			for ring in range(rings):
+				var inner = float(ring)/rings
+				var outer = float(ring+1)/rings
+				var p = center+da*inner
+				var q = center+db*inner
+				var u = center+da*outer
+				var v = center+db*outer
+				var vertices = [p,u,v] if ring == 0 else [p,u,v,p,v,q]
+				for vertex in vertices:
+					mesh.surface_set_normal(Vector3.UP)
+					mesh.surface_add_vertex(vertex+Vector3.UP*terrain.height(vertex.x,vertex.z))
 	mesh.surface_end()
 	var marking = StandardMaterial3D.new()
 	marking.albedo_color = Color(0.85,0.85,0.78)
