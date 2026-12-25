@@ -95,7 +95,7 @@ func _physics_process(delta):
 	if route_clock > 2.0 and is_instance_valid(focus):
 		route_clock = 0.0
 		for a in agents:
-			if a.node.global_position.distance_to(focus.global_position)<550.0: continue
+			if a.node.global_position.distance_to(focus.global_position)<550.0 and not a.get("finished",false): continue
 			for attempt in range(40):
 				var route = route_candidates.pick_random()
 				var distance = route.points[0].distance_to(focus.global_position)
@@ -103,6 +103,7 @@ func _physics_process(delta):
 				a.points = route.points
 				a.nodes = route.nodes
 				a.one_way = route.one_way
+				a.finished = false
 				a.cruise = route.cruise
 				a.target = 1
 				a.direction = 1
@@ -135,6 +136,7 @@ func _physics_process(delta):
 		var offset = target-car.position
 		if offset.length() < 0.4:
 			if a.target == a.points.size()-1 and a.one_way:
+				a.finished = true
 				a.speed = 0.0
 				continue
 			if a.target == a.points.size()-1: a.direction = -1
