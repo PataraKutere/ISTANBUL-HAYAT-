@@ -1,5 +1,6 @@
 extends VehicleBody3D
 var held = {}
+var imported_wheels: Array[Node3D] = []
 var speed_label: Label
 func _ready():
 	mass = 1000
@@ -14,6 +15,7 @@ func _ready():
 		var model = load(model_path).instantiate()
 		add_child(model)
 		preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.1)
+		collect_visual_wheels(model)
 	var body = MeshInstance3D.new()
 	var mesh = BoxMesh.new()
 	mesh.size = box.size
@@ -106,3 +108,15 @@ func _physics_process(delta):
 		engine_force = -250.0
 	brake = 100.0 if stop and engine_force >= 0.0 else 0.0
 	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.45,0.12,clampf(linear_velocity.length()/25.0,0.0,1.0)),delta*2)
+
+func collect_visual_wheels(node: Node):
+	for child in node.get_children():
+		if child is Node3D and ("wheel" in String(child.name).to_lower() or "tire" in String(child.name).to_lower()):
+			imported_wheels.append(child)
+		else:
+			collect_visual_wheels(child)
+
+func _process(delta):
+	var speed = linear_velocity.dot(global_transform.basis.z)
+	for wheel in imported_wheels:
+		wheel.rotate_object_local(Vector3.RIGHT,speed*delta/0.35)
