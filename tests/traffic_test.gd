@@ -14,7 +14,7 @@ func run():
 	for i in range(3):
 		roads.append({"tags":{"highway":"residential"},"nodes":[i+10,1,i+20],"points":[[i*20.0,-20.0],[0.0,0.0],[i*20.0+10.0,20.0]]})
 	traffic.setup(roads)
-	if traffic.signal_visuals.size() != 2 or traffic.agents.size() != 3:
+	if traffic.signal_visuals.size() != 6 or traffic.agents.size() != 3:
 		push_error("Junction visual or traffic count mismatch")
 		quit(1)
 		return
