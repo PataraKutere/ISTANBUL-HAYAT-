@@ -93,4 +93,21 @@ func run_test():
 		push_error("Vehicle recovery failed")
 		quit(1)
 		return
+	car.held["Gaz"] = false
+	car.held["Sol"] = false
+	ground.rotation.x = -deg_to_rad(8.0)
+	car.global_transform = Transform3D(Basis(Vector3.RIGHT,-deg_to_rad(8.0)),Vector3(0,2,0))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	for frame in range(90):
+		await physics_frame
+	var hill_start = car.global_position
+	car.held["Gaz"] = true
+	for frame in range(300):
+		await physics_frame
+	print("Hill displacement: ",car.global_position-hill_start)
+	if car.global_position.y < hill_start.y+0.5:
+		push_error("Uphill driving regression")
+		quit(1)
+		return
 	quit(0)
