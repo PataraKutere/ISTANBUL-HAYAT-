@@ -69,7 +69,12 @@ func setup(roads, terrain = null):
 		var points = PackedVector3Array()
 		for p in road.points:
 			points.append(Vector3(p[0],0.8 + (terrain.height(p[0],p[1]) if terrain != null else 0.0),p[1]))
-		route_candidates.append({"points":points,"nodes":road.nodes,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
+		var one_way = str(road.tags.get("oneway","no")) in ["yes","1","true","-1"]
+		var nodes = road.nodes.duplicate()
+		if str(road.tags.get("oneway","no")) == "-1":
+			points.reverse()
+			nodes.reverse()
+		route_candidates.append({"points":points,"nodes":nodes,"one_way":one_way,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
 		if agents.size() >= 24: continue
 		var car = AnimatableBody3D.new()
 		var visual = preload("res://assets/traffic_car.gd").new()
@@ -83,7 +88,7 @@ func setup(roads, terrain = null):
 		add_child(car)
 		car.position = points[0] + (points[1]-points[0]).normalized().cross(Vector3.UP)*1.4
 		car.rotation.y = atan2(points[1].x-points[0].x,points[1].z-points[0].z)
-		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":road.nodes,"speed":0.0,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
+		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":nodes,"one_way":one_way,"speed":0.0,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
 func _physics_process(delta):
 	elapsed += delta
 	route_clock += delta
@@ -97,11 +102,15 @@ func _physics_process(delta):
 				if distance < 120.0 or distance > 350.0: continue
 				a.points = route.points
 				a.nodes = route.nodes
+				a.one_way = route.one_way
 				a.cruise = route.cruise
 				a.target = 1
 				a.direction = 1
 				a.speed = 0.0
-				a.node.position = route.points[0]
+				var initial = route.points[1]-route.points[0]
+				initial.y = 0.0
+				a.node.position = route.points[0]+initial.normalized().cross(Vector3.UP)*1.4
+				a.node.rotation.y = atan2(initial.x,initial.z)
 				break
 	visual_clock += delta
 	var refresh_lights = visual_clock >= 0.25
@@ -125,6 +134,9 @@ func _physics_process(delta):
 		if elevation != null: target.y = elevation.height(target.x,target.z)+0.8
 		var offset = target-car.position
 		if offset.length() < 0.4:
+			if a.target == a.points.size()-1 and a.one_way:
+				a.speed = 0.0
+				continue
 			if a.target == a.points.size()-1: a.direction = -1
 			elif a.target == 0: a.direction = 1
 			a.target += a.direction
