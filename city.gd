@@ -65,6 +65,21 @@ func _ready():
 		var key = Vector2i(floori(p[0]/128.0),floori(p[1]/128.0))
 		if not building_chunks.has(key): building_chunks[key] = []
 		building_chunks[key].append(building)
+	var world = WorldEnvironment.new()
+	var env = Environment.new()
+	var sky = Sky.new()
+	var sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.20,0.48,0.82)
+	sky_mat.sky_horizon_color = Color(0.73,0.83,0.93)
+	sky_mat.ground_horizon_color = Color(0.65,0.72,0.78)
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75,0.81,0.9)
+	env.ambient_light_energy = 0.65
+	world.environment = env
+	add_child(world)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-30,0)
 	add_child(sun)
@@ -168,8 +183,8 @@ func build_road_chunk(records):
 	for road in records:
 		var p = road.points
 		for i in range(p.size()-1):
-			var a = Vector3(p[i][0],0.03,p[i][1])
-			var b = Vector3(p[i+1][0],0.03,p[i+1][1])
+			var a = Vector3(p[i][0],0.16,p[i][1])
+			var b = Vector3(p[i+1][0],0.16,p[i+1][1])
 			var lanes = clampf(float(road.tags.get("lanes","2")),1.0,8.0)
 			var width = clampf(float(road.tags.get("width",str(lanes*3.1))),2.0,28.0)
 			if road.tags.get("highway","") in ["footway","path","steps"]:
@@ -177,6 +192,7 @@ func build_road_chunk(records):
 			var d = (b-a).normalized().cross(Vector3.UP)*width*0.5
 			if a.distance_to(b)<0.01: continue
 			for v in [a-d,b-d,b+d,a-d,b+d,a+d]:
+				mesh.surface_set_normal(Vector3.UP)
 				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 	# Fill shared road nodes with junction fans.
 	var junctions = {}
@@ -187,7 +203,7 @@ func build_road_chunk(records):
 			var key = Vector2(p[0],p[1])
 			junctions[key] = maxf(junctions.get(key,0.0),radius)
 	for key in junctions:
-		var center = Vector3(key.x,0.031,key.y)
+		var center = Vector3(key.x,0.165,key.y)
 		var radius = junctions[key]
 		for j in range(12):
 			var a = TAU*j/12.0
@@ -210,8 +226,8 @@ func build_road_chunk(records):
 		var p = road.points
 		var half_width = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
 		for i in range(p.size()-1):
-			var a = Vector3(p[i][0],0.12,p[i][1])
-			var b = Vector3(p[i+1][0],0.12,p[i+1][1])
+			var a = Vector3(p[i][0],0.25,p[i][1])
+			var b = Vector3(p[i+1][0],0.25,p[i+1][1])
 			if a.distance_to(b)<0.01: continue
 			var n = (b-a).normalized().cross(Vector3.UP)
 			for side in [-1,1]:
