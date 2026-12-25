@@ -39,6 +39,7 @@ jobs:
           mv templates ~/.local/share/godot/export_templates/4.4.1.stable
       - name: Configure SDK and debug signing
         run: |
+          sdkmanager --install "platform-tools" "build-tools;34.0.0" "platforms;android-34"
           mkdir -p ~/.config/godot ~/.android build
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname CN=AndroidDebug
@@ -52,7 +53,7 @@ jobs:
           ! grep -E 'SCRIPT ERROR|Parse Error|Missing real OSM data' smoke.log
       - name: Export APK
         run: |
-          godot --verbose --headless --path . --export-debug Android build/istanbul.apk
+          godot --verbose --headless --editor --path . --export-debug Android build/istanbul.apk
           test -s build/istanbul.apk
           unzip -l build/istanbul.apk | grep 'lib/arm64-v8a/libgodot_android.so'
           sha256sum build/istanbul.apk > build/SHA256SUMS
