@@ -28,6 +28,9 @@ var weather_target = 0.0
 var weather_label: Label
 var property_controls: Array[Button] = []
 var property_menu_open = false
+var minimap_camera: Camera3D
+var minimap_target: Label
+var minimap_view: SubViewport
 var ambience: AudioStreamPlayer
 var walker: CharacterBody3D
 var on_foot = false
@@ -51,6 +54,11 @@ func _process(_delta):
 				save.set_value("parking","heading",player.rotation.y)
 				save.save("user://career.cfg")
 	update_pedestrians(_delta)
+	if is_instance_valid(minimap_camera) and is_instance_valid(player):
+		var focus = walker if on_foot and is_instance_valid(walker) else player
+		minimap_camera.global_position = focus.global_position+Vector3.UP*220.0
+		if is_instance_valid(minimap_target) and is_instance_valid(career):
+			minimap_target.text = "K ↑ | Serbest sürüş" if career.phase == 0 else "K ↑ | %s %d m" % [career.bearing,roundi(focus.global_position.distance_to(career.pickup if career.phase == 1 else career.destination))]
 	weather_clock += _delta
 	if weather_clock > 180.0:
 		weather_clock = 0.0
@@ -320,6 +328,35 @@ func _ready():
 		camera_zoom = 1.5 if camera_zoom == 1.0 else (0.65 if camera_zoom == 1.5 else 1.0)
 		camera_button.text = "Kamera: "+("Uzak" if camera_zoom == 1.5 else ("Yakın" if camera_zoom == 0.65 else "Normal"))
 	)
+	var map_panel = VBoxContainer.new()
+	map_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	map_panel.offset_left = -210
+	map_panel.offset_right = -12
+	map_panel.offset_top = 12
+	layer.add_child(map_panel)
+	var map_container = SubViewportContainer.new()
+	map_container.custom_minimum_size = Vector2(192,144)
+	map_container.stretch = true
+	map_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_panel.add_child(map_container)
+	minimap_view = SubViewport.new()
+	minimap_view.size = Vector2i(192,144)
+	minimap_view.world_3d = get_world_3d()
+	minimap_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	map_container.add_child(minimap_view)
+	minimap_camera = Camera3D.new()
+	minimap_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	minimap_camera.size = 180.0
+	minimap_view.add_child(minimap_camera)
+	minimap_camera.rotation_degrees = Vector3(-90,0,0)
+	minimap_camera.current = true
+	minimap_target = Label.new()
+	map_panel.add_child(minimap_target)
+	var map_toggle = Button.new()
+	map_toggle.text = "Harita aç / kapa"
+	map_toggle.theme = hud_theme
+	map_panel.add_child(map_toggle)
+	map_toggle.pressed.connect(func(): map_container.visible = not map_container.visible)
 	var menu_button = Button.new()
 	menu_button.text = "Duraklat"
 	menu_button.theme = hud_theme
