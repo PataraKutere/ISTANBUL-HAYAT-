@@ -1,8 +1,18 @@
 extends Node3D
 var agents = []
 var elevation = null
+var signals = {}
+var elapsed = 0.0
+func signal_green(axis: int, seconds: float) -> bool:
+	var phase = fmod(seconds, 24.0)
+	return (phase < 10.0 if axis == 0 else phase >= 12.0 and phase < 22.0)
 func setup(roads, terrain = null):
 	elevation = terrain
+	for road in roads:
+		if road.tags.get("highway", "") not in ["primary","secondary","tertiary","residential"]: continue
+		for i in range(road.nodes.size()):
+			var id = str(road.nodes[i])
+			signals[id] = signals.get(id,0)+1
 	var mesh = BoxMesh.new()
 	mesh.size = Vector3(1.7,1.4,3.8)
 	for road in roads:
@@ -23,8 +33,9 @@ func setup(roads, terrain = null):
 		car.sync_to_physics = false
 		add_child(car)
 		car.position = points[0]
-		agents.append({"node":car,"points":points,"target":1,"direction":1})
+		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":road.nodes})
 func _physics_process(delta):
+	elapsed += delta
 	for a in agents:
 		var car = a.node
 		var target = a.points[a.target]
@@ -44,6 +55,9 @@ func _physics_process(delta):
 			var query = PhysicsRayQueryParameters3D.create(car.global_position,car.global_position+offset.normalized()*5.0)
 			query.exclude = [car.get_rid()]
 			var occupied = false
+			var axis = 0 if absf(forward.x) > absf(forward.z) else 1
+			if offset.length() < 8.0 and signals.get(str(a.nodes[a.target]),0) >= 3 and not signal_green(axis,elapsed):
+				occupied = true
 			if offset.length() < 8.0:
 				for other in agents:
 					if other.node != car and other.node.position.distance_to(target) < 4.0 and other.node.get_instance_id() < car.get_instance_id():
