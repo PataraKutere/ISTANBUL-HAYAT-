@@ -1,6 +1,8 @@
 extends Node3D
 var terrain = preload("res://terrain.gd").new()
 var building_chunks = {}
+var road_chunks = {}
+var active_road_chunks = {}
 var active_chunks = {}
 var player: Node3D
 var spawn_position: Vector3
@@ -19,6 +21,10 @@ func refresh_chunks():
 	var key = Vector2i(floori(player.position.x/128.0),floori(player.position.z/128.0))
 	if key == last_chunk: return
 	last_chunk = key
+	for old in active_road_chunks.keys():
+		if absi(old.x-key.x)>3 or absi(old.y-key.y)>3:
+			active_road_chunks[old].queue_free()
+			active_road_chunks.erase(old)
 	for old in active_chunks.keys():
 		if absi(old.x-key.x)>3 or absi(old.y-key.y)>3:
 			active_chunks[old].queue_free()
@@ -26,6 +32,8 @@ func refresh_chunks():
 	for x in range(key.x-2,key.x+3):
 		for z in range(key.y-2,key.y+3):
 			var k = Vector2i(x,z)
+			if road_chunks.has(k) and not active_road_chunks.has(k):
+				active_road_chunks[k] = build_road_chunk(road_chunks[k])
 			if building_chunks.has(k) and not active_chunks.has(k):
 				active_chunks[k] = build_chunk(building_chunks[k])
 func _ready():
@@ -39,69 +47,19 @@ func _ready():
 		push_error("Missing real OSM data")
 		return
 	var data = JSON.parse_string(file.get_as_text())
-	var mesh = ImmediateMesh.new()
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.18,0.19,0.21)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, mat)
 	for road in data.roads:
-		var p = road.points
-		for i in range(p.size()-1):
-			var a = Vector3(p[i][0],0.03,p[i][1])
-			var b = Vector3(p[i+1][0],0.03,p[i+1][1])
-			var lanes = clampf(float(road.tags.get("lanes","2")),1.0,8.0)
-			var width = clampf(float(road.tags.get("width",str(lanes*3.1))),2.0,28.0)
-			if road.tags.get("highway","") in ["footway","path","steps"]:
-				width = 1.8
-			var d = (b-a).normalized().cross(Vector3.UP)*width*0.5
+		for i in range(road.points.size()-1):
+			var a = Vector2(road.points[i][0],road.points[i][1])
+			var b = Vector2(road.points[i+1][0],road.points[i+1][1])
 			if a.distance_to(b)<0.01: continue
-			for v in [a-d,b-d,b+d,a-d,b+d,a+d]:
-				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
-	# Fill shared road nodes with junction fans.
-	var junctions = {}
-	for road in data.roads:
-		if road.tags.get("highway","") in ["footway","path","steps"]: continue
-		var radius = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
-		for p in road.points:
-			var key = Vector2(p[0],p[1])
-			junctions[key] = maxf(junctions.get(key,0.0),radius)
-	for key in junctions:
-		var center = Vector3(key.x,0.031,key.y)
-		var radius = junctions[key]
-		for j in range(12):
-			var a = TAU*j/12.0
-			var b = TAU*(j+1)/12.0
-			for v in [center,center+Vector3(cos(a),0,sin(a))*radius,center+Vector3(cos(b),0,sin(b))*radius]:
-				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
-	mesh.surface_end()
-	var instance = MeshInstance3D.new()
-	instance.mesh = mesh
-	add_child(instance)
-	var sidewalk = ImmediateMesh.new()
-	var pavement = StandardMaterial3D.new()
-	pavement.albedo_color = Color(0.48,0.47,0.44)
-	pavement.cull_mode = BaseMaterial3D.CULL_DISABLED
-	sidewalk.surface_begin(Mesh.PRIMITIVE_TRIANGLES,pavement)
-	for road in data.roads:
-		if road.tags.get("highway","") not in ["residential","tertiary","secondary","primary"]: continue
-		if road.tags.get("sidewalk","") in ["no","none","separate"]: continue
-		var p = road.points
-		var half_width = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
-		for i in range(p.size()-1):
-			var a = Vector3(p[i][0],0.12,p[i][1])
-			var b = Vector3(p[i+1][0],0.12,p[i+1][1])
-			if a.distance_to(b)<0.01: continue
-			var n = (b-a).normalized().cross(Vector3.UP)
-			for side in [-1,1]:
-				var inner = n*half_width*side
-				var outer = n*(half_width+1.5)*side
-				for v in [a+inner,b+inner,b+outer,a+inner,b+outer,a+outer]:
-					sidewalk.surface_set_normal(Vector3.UP)
-					sidewalk.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
-	sidewalk.surface_end()
-	var pavement_instance = MeshInstance3D.new()
-	pavement_instance.mesh = sidewalk
-	add_child(pavement_instance)
+			var count = maxi(1,ceili(a.distance_to(b)/16.0))
+			for j in range(count):
+				var p = a.lerp(b,float(j)/count)
+				var q = a.lerp(b,float(j+1)/count)
+				var mid = (p+q)*0.5
+				var k = Vector2i(floori(mid.x/128.0),floori(mid.y/128.0))
+				if not road_chunks.has(k): road_chunks[k] = []
+				road_chunks[k].append({"points":[[p.x,p.y],[q.x,q.y]],"tags":road.tags})
 	for building in data.buildings:
 		var p = building.points[0]
 		var key = Vector2i(floori(p[0]/128.0),floori(p[1]/128.0))
@@ -198,3 +156,74 @@ func build_chunk(records):
 	add_child(buildings)
 	buildings.create_trimesh_collision()
 	return buildings
+
+func build_road_chunk(records):
+	var parent = Node3D.new()
+	add_child(parent)
+	var mesh = ImmediateMesh.new()
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.18,0.19,0.21)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, mat)
+	for road in records:
+		var p = road.points
+		for i in range(p.size()-1):
+			var a = Vector3(p[i][0],0.03,p[i][1])
+			var b = Vector3(p[i+1][0],0.03,p[i+1][1])
+			var lanes = clampf(float(road.tags.get("lanes","2")),1.0,8.0)
+			var width = clampf(float(road.tags.get("width",str(lanes*3.1))),2.0,28.0)
+			if road.tags.get("highway","") in ["footway","path","steps"]:
+				width = 1.8
+			var d = (b-a).normalized().cross(Vector3.UP)*width*0.5
+			if a.distance_to(b)<0.01: continue
+			for v in [a-d,b-d,b+d,a-d,b+d,a+d]:
+				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
+	# Fill shared road nodes with junction fans.
+	var junctions = {}
+	for road in records:
+		if road.tags.get("highway","") in ["footway","path","steps"]: continue
+		var radius = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
+		for p in road.points:
+			var key = Vector2(p[0],p[1])
+			junctions[key] = maxf(junctions.get(key,0.0),radius)
+	for key in junctions:
+		var center = Vector3(key.x,0.031,key.y)
+		var radius = junctions[key]
+		for j in range(12):
+			var a = TAU*j/12.0
+			var b = TAU*(j+1)/12.0
+			for v in [center,center+Vector3(cos(a),0,sin(a))*radius,center+Vector3(cos(b),0,sin(b))*radius]:
+				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
+	mesh.surface_end()
+	var instance = MeshInstance3D.new()
+	instance.mesh = mesh
+	parent.add_child(instance)
+	var sidewalk = ImmediateMesh.new()
+	var sidewalk_vertices = 0
+	var pavement = StandardMaterial3D.new()
+	pavement.albedo_color = Color(0.48,0.47,0.44)
+	pavement.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sidewalk.surface_begin(Mesh.PRIMITIVE_TRIANGLES,pavement)
+	for road in records:
+		if road.tags.get("highway","") not in ["residential","tertiary","secondary","primary"]: continue
+		if road.tags.get("sidewalk","") in ["no","none","separate"]: continue
+		var p = road.points
+		var half_width = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
+		for i in range(p.size()-1):
+			var a = Vector3(p[i][0],0.12,p[i][1])
+			var b = Vector3(p[i+1][0],0.12,p[i+1][1])
+			if a.distance_to(b)<0.01: continue
+			var n = (b-a).normalized().cross(Vector3.UP)
+			for side in [-1,1]:
+				var inner = n*half_width*side
+				var outer = n*(half_width+1.5)*side
+				for v in [a+inner,b+inner,b+outer,a+inner,b+outer,a+outer]:
+					sidewalk.surface_set_normal(Vector3.UP)
+					sidewalk.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
+					sidewalk_vertices += 1
+	if sidewalk_vertices > 0:
+		sidewalk.surface_end()
+		var pavement_instance = MeshInstance3D.new()
+		pavement_instance.mesh = sidewalk
+		parent.add_child(pavement_instance)
+	return parent
