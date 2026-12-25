@@ -483,8 +483,19 @@ func add_street_details(parent: Node3D, positions: Array[Vector3]):
 		parent.add_child(face)
 		plate.visibility_range_end = 100.0
 		parent.add_child(plate)
-	add_detail_instances(parent,trunk,trees,Color(0.28,0.18,0.10),1.25,140.0)
+	add_detail_instances(parent,trunk,trees,Color(0.28,0.18,0.10),1.25,200.0)
 	add_detail_instances(parent,crown,trees,Color(0.22,0.39,0.15),3.2,90.0)
+	var branch_crown = SphereMesh.new()
+	branch_crown.radius = 0.95
+	branch_crown.height = 1.9
+	branch_crown.radial_segments = 7
+	branch_crown.rings = 4
+	var foliage: Array[Vector3] = []
+	for t in trees:
+		foliage.append(t+Vector3(0.85,0.3,0.15))
+		foliage.append(t+Vector3(-0.65,0.65,0.4))
+		foliage.append(t+Vector3(0.1,0.5,-0.75))
+	add_detail_instances(parent,branch_crown,foliage,Color(0.28,0.44,0.17),3.2,75.0)
 	var far_crown = SphereMesh.new()
 	far_crown.radius = 1.4
 	far_crown.height = 3.0
