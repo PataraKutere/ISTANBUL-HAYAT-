@@ -21,6 +21,7 @@ func refresh_chunks():
 	var key = Vector2i(floori(player.position.x/128.0),floori(player.position.z/128.0))
 	if key == last_chunk: return
 	last_chunk = key
+	terrain.stream_around(player.position.x,player.position.z)
 	for old in active_road_chunks.keys():
 		if absi(old.x-key.x)>3 or absi(old.y-key.y)>3:
 			active_road_chunks[old].queue_free()
@@ -41,7 +42,6 @@ func _ready():
 	if not terrain.load_grid():
 		push_error("Missing SRTM terrain")
 		return
-	terrain.build()
 	var file = FileAccess.open("res://data/kayisdagi.json", FileAccess.READ)
 	if file == null:
 		push_error("Missing real OSM data")
