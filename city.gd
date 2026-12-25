@@ -43,6 +43,31 @@ func _ready():
 	var instance = MeshInstance3D.new()
 	instance.mesh = mesh
 	add_child(instance)
+	var sidewalk = ImmediateMesh.new()
+	var pavement = StandardMaterial3D.new()
+	pavement.albedo_color = Color(0.48,0.47,0.44)
+	pavement.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sidewalk.surface_begin(Mesh.PRIMITIVE_TRIANGLES,pavement)
+	for road in data.roads:
+		if road.tags.get("highway","") not in ["residential","tertiary","secondary","primary"]: continue
+		if road.tags.get("sidewalk","") in ["no","none","separate"]: continue
+		var p = road.points
+		var half_width = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
+		for i in range(p.size()-1):
+			var a = Vector3(p[i][0],0.12,p[i][1])
+			var b = Vector3(p[i+1][0],0.12,p[i+1][1])
+			if a.distance_to(b)<0.01: continue
+			var n = (b-a).normalized().cross(Vector3.UP)
+			for side in [-1,1]:
+				var inner = n*half_width*side
+				var outer = n*(half_width+1.5)*side
+				for v in [a+inner,b+inner,b+outer,a+inner,b+outer,a+outer]:
+					sidewalk.surface_set_normal(Vector3.UP)
+					sidewalk.surface_add_vertex(v)
+	sidewalk.surface_end()
+	var pavement_instance = MeshInstance3D.new()
+	pavement_instance.mesh = sidewalk
+	add_child(pavement_instance)
 	var walls = ImmediateMesh.new()
 	var wallmat = StandardMaterial3D.new()
 	wallmat.albedo_color = Color(0.65,0.61,0.55)
@@ -56,12 +81,14 @@ func _ready():
 			var b = Vector3(p[i+1][0],0,p[i+1][1])
 			var u = Vector3.UP*h
 			for v in [a,b,b+u,a,b+u,a+u]:
+				walls.surface_set_normal((b-a).cross(Vector3.UP).normalized())
 				walls.surface_add_vertex(v)
 		var polygon = PackedVector2Array()
 		for i in range(p.size()-1):
 			polygon.append(Vector2(p[i][0],p[i][1]))
 		var indices = Geometry2D.triangulate_polygon(polygon)
 		for i in indices:
+			walls.surface_set_normal(Vector3.UP)
 			walls.surface_add_vertex(Vector3(polygon[i].x,h,polygon[i].y))
 	walls.surface_end()
 	var buildings = MeshInstance3D.new()
