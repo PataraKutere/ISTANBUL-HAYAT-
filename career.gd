@@ -29,6 +29,8 @@ var service_requested = false
 var stations: Array[Vector3] = []
 var city_ref: Node3D
 var mission_prop: Node3D
+var service_prop_start: Vector3
+var service_animating = false
 var passenger_onboard = false
 var route_stops: Array[Vector3] = []
 var stop_index: int = 0
@@ -240,11 +242,19 @@ func tick(position: Vector3, speed: float):
 				service_button.text = mission_instruction()
 				if not service_requested: return
 			var required = 4.0 if kind == "Yük" else 3.0
+			if is_instance_valid(mission_prop) and kind == "Yük":
+				if not service_animating:
+					service_prop_start = mission_prop.global_position
+					service_animating = true
+				var end_position: Vector3 = city_ref.player.to_global(Vector3(0,0.8,-1.2)) if phase == 1 else target+Vector3(2.5,0.4,0)
+				var progress = clampf(service_dwell/required,0.0,1.0)
+				mission_prop.global_position = service_prop_start.lerp(end_position,smoothstep(0.0,1.0,progress))+Vector3.UP*sin(progress*PI)*0.65
 			service_dwell += dt
 			if service_dwell < required:
 				update_status(distance)
 				status.text += " | İşlem: %d%%" % roundi(service_dwell/required*100.0)
 				return
+			service_animating = false
 			service_dwell = 0.0
 			service_requested = false
 			if is_instance_valid(service_button): service_button.hide()
@@ -292,6 +302,10 @@ func tick(position: Vector3, speed: float):
 			save.set_value("career","fuel",fuel)
 			save.save("user://career.cfg")
 	else:
+		if service_animating and is_instance_valid(mission_prop):
+			if phase == 2: mission_prop.position = Vector3(0,0.8,-1.2)
+			else: mission_prop.global_position = service_prop_start
+		service_animating = false
 		stop_dwell = 0.0
 		service_dwell = 0.0
 		service_requested = false
@@ -371,6 +385,7 @@ func spawn_mission_prop():
 	mission_prop.position = pickup+Vector3(2.5,0.4,0)
 
 func cancel_job():
+	service_animating = false
 	service_requested = false
 	if is_instance_valid(service_button): service_button.hide()
 	if phase == 0: return
