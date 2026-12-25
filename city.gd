@@ -6,6 +6,8 @@ var active_road_chunks = {}
 var active_chunks = {}
 var player: Node3D
 var follow_camera: Camera3D
+var camera_zoom: float = 1.0
+var camera_button: Button
 var spawn_position: Vector3
 var spawn_ready = false
 var career: Node
@@ -40,7 +42,7 @@ func _process(_delta):
 		var forward = subject.global_transform.basis.z
 		forward.y = 0.0
 		forward = forward.normalized()
-		var target = subject.global_position - forward*(4.0 if on_foot else 8.0) + Vector3.UP*(2.5 if on_foot else 4.0)
+		var target = subject.global_position - forward*(4.0 if on_foot else 8.0)*camera_zoom + Vector3.UP*(2.5 if on_foot else 4.0)*camera_zoom
 		follow_camera.global_position = follow_camera.global_position.lerp(target,1.0-exp(-7.0*_delta))
 		follow_camera.look_at(subject.global_position+Vector3.UP*1.2,Vector3.UP)
 		follow_camera.rotation.z = 0.0
@@ -174,6 +176,14 @@ func _ready():
 	exit_button.position = Vector2(24,156)
 	layer.add_child(exit_button)
 	exit_button.pressed.connect(toggle_vehicle)
+	camera_button = Button.new()
+	camera_button.text = "Kamera: Normal"
+	camera_button.position = Vector2(24,200)
+	layer.add_child(camera_button)
+	camera_button.pressed.connect(func():
+		camera_zoom = 1.5 if camera_zoom == 1.0 else (0.65 if camera_zoom == 1.5 else 1.0)
+		camera_button.text = "Kamera: "+("Uzak" if camera_zoom == 1.5 else ("Yakın" if camera_zoom == 0.65 else "Normal"))
+	)
 	var label = Label.new()
 	label.text = "Kayışdağı | © OpenStreetMap contributors (ODbL)"
 	add_child(label)
