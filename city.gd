@@ -208,6 +208,11 @@ func _ready():
 	garage_button.position = Vector2(24,288)
 	layer.add_child(garage_button)
 	garage_button.pressed.connect(toggle_garage)
+	var park_button = Button.new()
+	park_button.text = "Garaja park et"
+	park_button.position = Vector2(24,376)
+	layer.add_child(park_button)
+	park_button.pressed.connect(park_owned_vehicle)
 	var switch_button = Button.new()
 	switch_button.text = "Araç değiştir"
 	switch_button.position = Vector2(24,332)
@@ -874,6 +879,14 @@ func toggle_garage():
 	property_room.add_child(lamp)
 	inside_property = true
 	garage_mode = true
+	for slot in range(2):
+		if slot == 1 and not career.owned_vehicle: continue
+		var path = "res://assets/vehicles/sedan.glb" if slot == 0 else "res://assets/vehicles/suv.glb"
+		if ResourceLoader.exists(path):
+			var display = load(path).instantiate()
+			property_room.add_child(display)
+			preload("res://assets/vehicle_fit.gd").fit(display,4.0,-0.1)
+			display.position = Vector3(-3.0+slot*6.0,0.0,-1.5)
 	walker.global_position = property_room.global_position+Vector3(0,0.2,2)
 	walker.velocity = Vector3.ZERO
 
@@ -888,3 +901,14 @@ func apply_vehicle_selection():
 	player.mass = 1200.0 if career.active_vehicle == 1 else 1000.0
 	player.set_meta("owned_vehicle_slot",career.active_vehicle)
 	player.select_vehicle_model(career.active_vehicle)
+
+func park_owned_vehicle():
+	if on_foot or inside_property or not career.owned_garage or career.phase != 0: return
+	if player.linear_velocity.length()>1.0 or player.global_position.distance_to(spawn_position)>25.0: return
+	var save = ConfigFile.new()
+	save.load("user://career.cfg")
+	save.set_value("parking","position",player.global_position)
+	save.set_value("parking","heading",player.rotation.y)
+	if save.save("user://career.cfg") == OK:
+		toggle_vehicle()
+		toggle_garage()
