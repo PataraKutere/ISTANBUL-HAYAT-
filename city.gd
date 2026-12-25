@@ -93,7 +93,7 @@ func _process(_delta):
 		daylight.light_energy = maxf(0.0,sun_height)*1.15*(1.0-rain_amount*0.6)
 		daylight.shadow_enabled = sun_height>0.12
 		if is_instance_valid(city_environment):
-			city_environment.ambient_light_energy = lerpf(0.16,0.45,clampf(sun_height,0.0,1.0))
+			city_environment.ambient_light_energy = lerpf(0.20,0.58,clampf(sun_height,0.0,1.0))
 		if is_instance_valid(player):
 			for lamp in get_tree().get_nodes_in_group("street_lights"):
 				lamp.visible = sun_height<0.15 and lamp.global_position.distance_to(player.global_position)<45.0
@@ -106,7 +106,7 @@ func _process(_delta):
 		var forward = subject.global_transform.basis.z
 		forward.y = 0.0
 		forward = forward.normalized()
-		var target = subject.global_position - forward*(4.0 if on_foot else 8.0)*camera_zoom + Vector3.UP*(2.5 if on_foot else 4.0)*camera_zoom
+		var target = subject.global_position - forward*(4.0 if on_foot else 6.5)*camera_zoom + Vector3.UP*(2.5 if on_foot else 3.2)*camera_zoom
 		var look = subject.global_position+Vector3.UP*1.2
 		var query = PhysicsRayQueryParameters3D.create(look,target)
 		var excluded: Array[RID] = [player.get_rid()]
@@ -188,7 +188,7 @@ func _ready():
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.75,0.81,0.9)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = 0.58
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_light_color = Color(0.68,0.76,0.84)
@@ -667,8 +667,8 @@ func build_chunk(records):
 		var facade = MeshInstance3D.new()
 		facade.mesh = windows.commit()
 		var glass = StandardMaterial3D.new()
-		glass.albedo_color = Color(0.16,0.25,0.33)
-		glass.roughness = 0.28
+		glass.albedo_color = Color(0.23,0.32,0.39)
+		glass.roughness = 0.42
 		glass.metallic = 0.12
 		glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 		facade.material_override = glass
@@ -840,7 +840,8 @@ func build_road_chunk(records):
 	var sidewalk = ImmediateMesh.new()
 	var sidewalk_vertices = 0
 	var pavement = StandardMaterial3D.new()
-	pavement.albedo_color = Color(0.48,0.47,0.44)
+	pavement.albedo_color = Color(0.55,0.53,0.50)
+	pavement.roughness = 0.92
 	pavement.cull_mode = BaseMaterial3D.CULL_DISABLED
 	sidewalk.surface_begin(Mesh.PRIMITIVE_TRIANGLES,pavement)
 	for road in records:
@@ -856,10 +857,14 @@ func build_road_chunk(records):
 			for side in [-1,1]:
 				var inner = n*half_width*side
 				var outer = n*(half_width+1.5)*side
-				for v in [a+inner,b+inner,b+outer,a+inner,b+outer,a+outer]:
-					sidewalk.surface_set_normal(Vector3.UP)
-					sidewalk.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
-					sidewalk_vertices += 1
+				var steps = maxi(1,ceili(a.distance_to(b)/2.0))
+				for k in range(steps):
+					var start = a.lerp(b,float(k)/steps)
+					var finish = a.lerp(b,float(k+1)/steps)
+					for v in [start+inner,finish+inner,finish+outer,start+inner,finish+outer,start+outer]:
+						sidewalk.surface_set_normal(Vector3.UP)
+						sidewalk.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
+						sidewalk_vertices += 1
 	if sidewalk_vertices > 0:
 		sidewalk.surface_end()
 		var pavement_instance = MeshInstance3D.new()
