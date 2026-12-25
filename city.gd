@@ -332,6 +332,7 @@ func build_road_chunk(records):
 			var a = TAU*j/12.0
 			var b = TAU*(j+1)/12.0
 			for v in [center,center+Vector3(cos(a),0,sin(a))*radius,center+Vector3(cos(b),0,sin(b))*radius]:
+				mesh.surface_set_normal(Vector3.UP)
 				mesh.surface_add_vertex(v + Vector3.UP * terrain.height(v.x,v.z))
 	mesh.surface_end()
 	var marking = StandardMaterial3D.new()
@@ -378,7 +379,9 @@ func build_road_chunk(records):
 		var a = Vector3(road.points[0][0],0,road.points[0][1])
 		var b = Vector3(road.points[1][0],0,road.points[1][1])
 		if a.distance_to(b) < 2.0: continue
-		var p = (a+b)*0.5+(b-a).normalized().cross(Vector3.UP)*4.5
+		var lanes = clampf(float(road.tags.get("lanes","2")),1.0,8.0)
+		var half_width = clampf(float(road.tags.get("width",str(lanes*3.1))),2.0,28.0)*0.5
+		var p = (a+b)*0.5+(b-a).normalized().cross(Vector3.UP)*(half_width+1.4)
 		if posmod(floori(p.x/12.0)+floori(p.z/12.0),3) != 0: continue
 		var cell = Vector2i(floori(p.x/18.0),floori(p.z/18.0))
 		if occupied_lamp_cells.has(cell): continue
