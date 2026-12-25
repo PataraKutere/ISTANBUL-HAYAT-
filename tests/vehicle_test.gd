@@ -114,4 +114,32 @@ func run_test():
 		push_error("Uphill driving regression")
 		quit(1)
 		return
+	car.held["Gaz"] = false
+	ground.rotation = Vector3.ZERO
+	car.global_transform = Transform3D(Basis.IDENTITY,Vector3(0,1,0))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	for frame in range(90):
+		await physics_frame
+	var reverse_start = car.global_position
+	car.held["Fren"] = true
+	for frame in range(180):
+		await physics_frame
+		if car.global_transform.basis.y.dot(Vector3.UP) < 0.5:
+			push_error("Reverse stability regression")
+			quit(1)
+			return
+	var reverse_distance = reverse_start.z-car.global_position.z
+	print("Reverse distance in 3 seconds: ",reverse_distance)
+	if reverse_distance < 2.0 or not car.reverse_engaged:
+		push_error("Sustained reverse regression")
+		quit(1)
+		return
+	car.held["Sol"] = true
+	for frame in range(90):
+		await physics_frame
+		if car.global_transform.basis.y.dot(Vector3.UP) < 0.5:
+			push_error("Reverse steering stability regression")
+			quit(1)
+			return
 	quit(0)
