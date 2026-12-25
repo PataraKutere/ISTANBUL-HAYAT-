@@ -627,6 +627,34 @@ func build_chunk(records):
 	buildings.mesh = walls
 	add_child(buildings)
 	buildings.create_trimesh_collision()
+	for body in buildings.get_children():
+		if body is StaticBody3D:
+			body.collision_layer = 1
+			body.collision_mask = 1
+			for collider in body.get_children():
+				if collider is CollisionShape3D and collider.shape is ConcavePolygonShape3D:
+					collider.shape.backface_collision = true
+	# Solid wall strips also prevent tunnelling through thin triangle surfaces.
+	var solid_walls = StaticBody3D.new()
+	buildings.add_child(solid_walls)
+	for building in records:
+		var points = building.points
+		var height = clampf(float(building.tags.get("building:levels","3"))*3.0,3.0,60.0)
+		for i in range(points.size()-1):
+			var a = Vector3(points[i][0],0,points[i][1])
+			var b = Vector3(points[i+1][0],0,points[i+1][1])
+			var length = a.distance_to(b)
+			if length < 0.05: continue
+			var low = minf(terrain.height(a.x,a.z),terrain.height(b.x,b.z))
+			var high = maxf(terrain.height(a.x,a.z),terrain.height(b.x,b.z))+height
+			var wall = CollisionShape3D.new()
+			var shape = BoxShape3D.new()
+			shape.size = Vector3(length+0.2,high-low+0.5,0.45)
+			wall.shape = shape
+			wall.position = (a+b)*0.5
+			wall.position.y = (low+high)*0.5-0.25
+			wall.rotation.y = atan2(-(b.z-a.z),b.x-a.x)
+			solid_walls.add_child(wall)
 	if window_count > 0:
 		var facade = MeshInstance3D.new()
 		facade.mesh = windows.commit()
