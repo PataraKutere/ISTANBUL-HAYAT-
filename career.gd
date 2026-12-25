@@ -24,6 +24,8 @@ var status: Label
 var marker: MeshInstance3D
 var bearing: String = ""
 var navigation_label: Label3D
+var service_button: Button
+var service_requested = false
 var stations: Array[Vector3] = []
 var city_ref: Node3D
 var mission_prop: Node3D
@@ -137,6 +139,11 @@ func setup(roads, terrain, city):
 			start_job(title,city.walker.global_position if city.on_foot else city.player.global_position)
 			if phase != 0: row.visible = false
 		)
+	service_button = Button.new()
+	service_button.text = "İşlemi başlat"
+	service_button.hide()
+	panel.add_child(service_button)
+	service_button.pressed.connect(func(): service_requested = true)
 	var cancel = Button.new()
 	cancel.text = "Görevi iptal et"
 	panel.add_child(cancel)
@@ -204,6 +211,7 @@ func start_job(title: String, origin: Vector3):
 		route_stops.append(destination)
 		reward += route_stops.size()*35
 	service_dwell = 0.0
+	service_requested = false
 	phase = 1
 	marker.position = pickup
 	marker.visible = true
@@ -227,6 +235,10 @@ func tick(position: Vector3, speed: float):
 	bearing = ["K","KD","D","GD","G","GB","B","KB"][posmod(roundi(angle/(PI/4.0)),8)]
 	if distance<5.0 and speed<1.5 and (not is_instance_valid(city_ref) or not city_ref.on_foot or kind == "Kurye"):
 		if is_instance_valid(city_ref) and kind in ["Yük","Polis","Ambulans"]:
+			if is_instance_valid(service_button):
+				service_button.show()
+				service_button.text = mission_instruction()
+				if not service_requested: return
 			var required = 4.0 if kind == "Yük" else 3.0
 			service_dwell += dt
 			if service_dwell < required:
@@ -234,6 +246,8 @@ func tick(position: Vector3, speed: float):
 				status.text += " | İşlem: %d%%" % roundi(service_dwell/required*100.0)
 				return
 			service_dwell = 0.0
+			service_requested = false
+			if is_instance_valid(service_button): service_button.hide()
 		if not route_stops.is_empty():
 			stop_dwell += dt
 			if stop_dwell < 2.0:
@@ -280,6 +294,8 @@ func tick(position: Vector3, speed: float):
 	else:
 		stop_dwell = 0.0
 		service_dwell = 0.0
+		service_requested = false
+		if is_instance_valid(service_button): service_button.hide()
 	update_status(distance)
 func update_status(distance: float = 0.0):
 	if is_instance_valid(navigation_label) and phase != 0:
@@ -355,6 +371,8 @@ func spawn_mission_prop():
 	mission_prop.position = pickup+Vector3(2.5,0.4,0)
 
 func cancel_job():
+	service_requested = false
+	if is_instance_valid(service_button): service_button.hide()
 	if phase == 0: return
 	phase = 0
 	passenger_onboard = false
