@@ -532,6 +532,9 @@ func build_chunk(records):
 	var windows = SurfaceTool.new()
 	windows.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var window_count = 0
+	var trim = SurfaceTool.new()
+	trim.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var trim_count = 0
 	var doors = SurfaceTool.new()
 	doors.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var door_count = 0
@@ -540,7 +543,7 @@ func build_chunk(records):
 	var roof_count = 0
 	var wallmat = StandardMaterial3D.new()
 	wallmat.vertex_color_use_as_albedo = true
-	wallmat.albedo_color = Color(0.65,0.61,0.55)
+	wallmat.albedo_color = Color(0.85,0.82,0.77)
 	if shared_plaster == null:
 		var noise = FastNoiseLite.new()
 		noise.frequency = 0.16
@@ -566,7 +569,7 @@ func build_chunk(records):
 		bump.noise = shared_plaster.noise
 		shared_plaster.set_meta("normal_map",bump)
 	wallmat.normal_texture = shared_plaster.get_meta("normal_map")
-	wallmat.normal_scale = 0.35
+	wallmat.normal_scale = 0.10
 	wallmat.uv1_triplanar = true
 	wallmat.uv1_scale = Vector3.ONE*0.5
 	wallmat.roughness = 0.9
@@ -605,6 +608,23 @@ func build_chunk(records):
 						windows.set_normal(normal)
 						windows.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
 						window_count += 1
+					var frame_center = center+normal*0.025
+					for bar in [Vector4(-0.58,0,0.08,1.42),Vector4(0.58,0,0.08,1.42),Vector4(0,-0.69,1.24,0.08),Vector4(0,0.69,1.24,0.08),Vector4(0,0,0.045,1.30)]:
+						var c = frame_center+tangent*bar.x+Vector3.UP*bar.y
+						var x = tangent*bar.z*0.5
+						var y = Vector3.UP*bar.w*0.5
+						for v in [c-x-y,c+x-y,c+x+y,c-x-y,c+x+y,c-x+y]:
+							trim.set_normal(normal)
+							trim.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
+							trim_count += 1
+					if floor_index > 0 and column%3 == 0:
+						var c = center-Vector3.UP*0.78
+						var x = tangent*0.85
+						var y = normal*0.85
+						for v in [c-x,c+x,c+x+y,c-x,c+x+y,c-x+y]:
+							trim.set_normal(Vector3.UP)
+							trim.add_vertex(v+Vector3.UP*terrain.height(v.x,v.z))
+							trim_count += 1
 		var polygon = PackedVector2Array()
 		for i in range(p.size()-1):
 			polygon.append(Vector2(p[i][0],p[i][1]))
@@ -676,6 +696,18 @@ func build_chunk(records):
 		facade.visibility_range_end_margin = 20.0
 		facade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		buildings.add_child(facade)
+	if trim_count > 0:
+		var details = MeshInstance3D.new()
+		details.mesh = trim.commit()
+		var trim_mat = StandardMaterial3D.new()
+		trim_mat.albedo_color = Color(0.79,0.78,0.73)
+		trim_mat.roughness = 0.85
+		trim_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		details.material_override = trim_mat
+		details.visibility_range_end = 85.0
+		details.visibility_range_end_margin = 12.0
+		details.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		buildings.add_child(details)
 	if door_count > 0:
 		var entrances = MeshInstance3D.new()
 		entrances.mesh = doors.commit()
