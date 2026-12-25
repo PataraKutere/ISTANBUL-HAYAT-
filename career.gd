@@ -21,6 +21,7 @@ var marker: MeshInstance3D
 var bearing: String = ""
 var stations: Array[Vector3] = []
 var city_ref: Node3D
+var mission_prop: Node3D
 func setup(roads, terrain, city):
 	city_ref = city
 	for road in roads:
@@ -124,6 +125,7 @@ func start_job(title: String, origin: Vector3):
 	phase = 1
 	marker.position = pickup
 	marker.visible = true
+	spawn_mission_prop()
 	update_status()
 func tick(position: Vector3, speed: float):
 	if has_last_position and speed > 2.0:
@@ -141,6 +143,7 @@ func tick(position: Vector3, speed: float):
 	if distance<5.0 and speed<1.5:
 		if phase == 1:
 			phase = 2
+			if is_instance_valid(mission_prop): mission_prop.visible = false
 			marker.position = destination
 		else:
 			balance += reward
@@ -150,6 +153,7 @@ func tick(position: Vector3, speed: float):
 			total_earned += reward
 			phase = 0
 			marker.visible = false
+			if is_instance_valid(mission_prop): mission_prop.queue_free()
 			var save = ConfigFile.new()
 			save.load("user://career.cfg")
 			save.set_value("career","balance",balance)
@@ -203,3 +207,20 @@ func near_station(position: Vector3) -> bool:
 	for p in stations:
 		if p.distance_to(position)<12.0: return true
 	return false
+
+func spawn_mission_prop():
+	if not is_instance_valid(city_ref): return
+	if is_instance_valid(mission_prop): mission_prop.queue_free()
+	if kind in ["Taksi","Ambulans"] and ResourceLoader.exists("res://assets/people/pedestrian.glb"):
+		mission_prop = load("res://assets/people/pedestrian.glb").instantiate()
+	else:
+		var box = MeshInstance3D.new()
+		var mesh = BoxMesh.new()
+		mesh.size = Vector3(0.5,0.4,0.5) if kind=="Kurye" else Vector3(0.9,0.7,0.8)
+		box.mesh = mesh
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.58,0.36,0.17)
+		box.material_override = mat
+		mission_prop = box
+	city_ref.add_child(mission_prop)
+	mission_prop.position = pickup+Vector3(2.5,0.4,0)
