@@ -109,7 +109,9 @@ func _process(_delta):
 		var target = subject.global_position - forward*(4.0 if on_foot else 8.0)*camera_zoom + Vector3.UP*(2.5 if on_foot else 4.0)*camera_zoom
 		var look = subject.global_position+Vector3.UP*1.2
 		var query = PhysicsRayQueryParameters3D.create(look,target)
-		query.exclude = [player.get_rid(),walker.get_rid()]
+		var excluded: Array[RID] = [player.get_rid()]
+		if is_instance_valid(walker): excluded.append(walker.get_rid())
+		query.exclude = excluded
 		var obstruction = get_world_3d().direct_space_state.intersect_ray(query)
 		if not obstruction.is_empty():
 			target = obstruction.position+(look-obstruction.position).normalized()*0.35
