@@ -107,7 +107,10 @@ func setup(roads, terrain, city):
 		var button = Button.new()
 		button.text = title
 		row.add_child(button)
-		button.pressed.connect(func(): start_job(title,city.player.global_position))
+		button.pressed.connect(func():
+			if city.inside_property: return
+			start_job(title,city.walker.global_position if city.on_foot else city.player.global_position)
+		)
 	var cancel = Button.new()
 	cancel.text = "Görevi iptal et"
 	panel.add_child(cancel)
