@@ -7,10 +7,11 @@ var imported_wheels: Array[Node3D] = []
 var wheel_rest = {}
 var wheel_spin = 0.0
 var speed_label: Label
+var rollover_time: float = 0.0
 func _ready():
 	mass = 1000
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0,-0.35,0)
+	center_of_mass = Vector3(0,-0.48,0)
 	angular_damp = 3.0
 	var shape = CollisionShape3D.new()
 	var box = BoxShape3D.new()
@@ -138,14 +139,21 @@ func _physics_process(delta):
 	engine_force = lerpf(power,950.0,clampf(speed/limit,0.0,1.0)) if gas and not stop and speed < limit else 0.0
 	if stop and not gas and reverse_engaged:
 		engine_force = -1400.0 if speed < 7.0 else 0.0
-	brake = 180.0 if (stop and not reverse_engaged) or (gas and signed_speed < -0.7) else 0.0
+	brake = 180.0 if (stop and not reverse_engaged) or (gas and signed_speed < -0.7) else (18.0 if not gas and not stop else 0.0)
 	if brake > 0.0 or not fuel_available: engine_force = 0.0
 	steering = move_toward(steering,(float(left)-float(right))*lerpf(0.38,0.065,clampf(speed/12.0,0.0,1.0)),delta*1.4)
 	var up = global_transform.basis.y.normalized()
 	var correction = up.cross(Vector3.UP)
-	apply_torque(correction*4500.0)
-	if up.dot(Vector3.UP) < 0.35 and speed < 3.0:
-		right_vehicle()
+	var grounded = 0
+	for child in get_children():
+		if child is VehicleWheel3D and child.is_in_contact(): grounded += 1
+	if grounded >= 2:
+		apply_torque(correction*3200.0)
+	if up.dot(Vector3.UP) < 0.35 and speed < 2.0:
+		rollover_time += delta
+		if rollover_time > 1.5: right_vehicle()
+	else:
+		rollover_time = 0.0
 
 func collect_visual_wheels(node: Node):
 	for child in node.get_children():
@@ -166,6 +174,7 @@ func _process(delta):
 		wheel.rotate_object_local(Vector3.RIGHT,wheel_spin)
 
 func right_vehicle():
+	rollover_time = 0.0
 	reverse_engaged = false
 	var heading = rotation.y
 	global_transform = Transform3D(Basis(Vector3.UP,heading),global_position+Vector3.UP*1.0)
