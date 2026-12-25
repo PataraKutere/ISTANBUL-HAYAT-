@@ -1,5 +1,25 @@
 # SPDX-License-Identifier: CC0-1.0
 extends Node3D
+var wheels: Array[Node3D] = []
+var rests = {}
+var last_position = Vector3.ZERO
+var spin = 0.0
+func collect_wheels(node: Node):
+	for child in node.get_children():
+		var label = String(child.name).to_lower().replace("_","").replace("-","")
+		if child is Node3D and label in ["wheelfl","wheelfr","wheelrl","wheelrr"]:
+			wheels.append(child)
+			rests[child] = child.transform
+		else:
+			collect_wheels(child)
+func _process(_delta):
+	var distance = global_position.distance_to(last_position)
+	last_position = global_position
+	if distance > 2.0 or distance < 0.001: return
+	spin = fmod(spin+distance/0.35,TAU)
+	for wheel in wheels:
+		wheel.transform = rests[wheel]
+		wheel.rotate_object_local(Vector3.RIGHT,spin)
 func part(mesh:Mesh, pos:Vector3, color:Color):
 	var v = MeshInstance3D.new()
 	v.mesh = mesh
@@ -19,6 +39,8 @@ func _ready():
 		var model = load(model_path).instantiate()
 		add_child(model)
 		preload("res://assets/vehicle_fit.gd").fit(model,4.0,-0.8)
+		collect_wheels(model)
+		last_position = global_position
 		return
 	rotation.y = PI
 	var paint = Color(0.18,0.32,0.52)
