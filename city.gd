@@ -524,6 +524,7 @@ func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], co
 
 var oak_parts: Array[Dictionary] = []
 var oak_checked = false
+var oak_bounds = AABB()
 func collect_oak_parts(node: Node, pose: Transform3D):
 	if node is Node3D:
 		pose = pose * node.transform
@@ -540,14 +541,14 @@ func add_imported_oaks(parent: Node3D, points: Array[Vector3]) -> bool:
 			var scene = load(path).instantiate()
 			collect_oak_parts(scene,Transform3D.IDENTITY)
 			scene.free()
+			var first_part = true
+			for part in oak_parts:
+				var b: AABB = part.pose * part.mesh.get_aabb()
+				oak_bounds = b if first_part else oak_bounds.merge(b)
+				first_part = false
 	if oak_parts.is_empty(): return false
 	if points.is_empty(): return true
-	var bounds = AABB()
-	var first = true
-	for part in oak_parts:
-		var b: AABB = part.pose * part.mesh.get_aabb()
-		bounds = b if first else bounds.merge(b)
-		first = false
+	var bounds = oak_bounds
 	var scale_factor = 4.5/maxf(bounds.size.y,0.01)
 	for part in oak_parts:
 		var mm = MultiMesh.new()
