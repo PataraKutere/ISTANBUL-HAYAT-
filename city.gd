@@ -497,6 +497,13 @@ func add_street_details(parent: Node3D, positions: Array[Vector3]):
 		parent.add_child(face)
 		plate.visibility_range_end = 100.0
 		parent.add_child(plate)
+	var rocks: Array[Vector3] = []
+	for p in trees:
+		if posmod(floori(p.x+p.z),5) == 0:
+			var q = p+Vector3(0.7,0,0.6)
+			q.y = terrain.height(q.x,q.z)
+			rocks.append(q)
+	add_environment_model(parent,"rock_large",rocks,0.45,80.0)
 	if add_imported_oaks(parent,trees): return
 	add_detail_instances(parent,trunk,trees,Color(0.28,0.18,0.10),1.25,200.0)
 	add_detail_instances(parent,crown,trees,Color(0.22,0.39,0.15),3.2,90.0)
@@ -536,35 +543,39 @@ func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], co
 	inst.visibility_range_end_margin = 15.0
 	parent.add_child(inst)
 
-var oak_parts: Array[Dictionary] = []
-var oak_checked = false
-var oak_bounds = AABB()
-func collect_oak_parts(node: Node, pose: Transform3D):
+var environment_cache: Dictionary = {}
+func collect_environment_parts(node: Node, pose: Transform3D, parts: Array):
 	if node is Node3D:
 		pose = pose * node.transform
 	if node is MeshInstance3D and node.mesh != null:
-		oak_parts.append({"mesh":node.mesh,"pose":pose})
+		parts.append({"mesh":node.mesh,"pose":pose})
 	for child in node.get_children():
-		collect_oak_parts(child,pose)
+		collect_environment_parts(child,pose,parts)
 
-func add_imported_oaks(parent: Node3D, points: Array[Vector3]) -> bool:
-	if not oak_checked:
-		oak_checked = true
-		var path = "res://assets/environment/tree_oak.glb"
-		if ResourceLoader.exists(path):
-			var scene = load(path).instantiate()
-			collect_oak_parts(scene,Transform3D.IDENTITY)
-			scene.free()
-			var first_part = true
-			for part in oak_parts:
-				var b: AABB = part.pose * part.mesh.get_aabb()
-				oak_bounds = b if first_part else oak_bounds.merge(b)
-				first_part = false
-	if oak_parts.is_empty(): return false
+func environment_model(name: String) -> Dictionary:
+	if environment_cache.has(name): return environment_cache[name]
+	var parts: Array = []
+	var bounds = AABB()
+	var path = "res://assets/environment/"+name+".glb"
+	if ResourceLoader.exists(path):
+		var scene = load(path).instantiate()
+		collect_environment_parts(scene,Transform3D.IDENTITY,parts)
+		scene.free()
+		for i in range(parts.size()):
+			var part = parts[i]
+			var b: AABB = part.pose * part.mesh.get_aabb()
+			bounds = b if i == 0 else bounds.merge(b)
+	var model = {"parts":parts,"bounds":bounds}
+	environment_cache[name] = model
+	return model
+
+func add_environment_model(parent: Node3D, name: String, points: Array[Vector3], height: float, distance: float) -> bool:
+	var model = environment_model(name)
+	if model.parts.is_empty(): return false
 	if points.is_empty(): return true
-	var bounds = oak_bounds
-	var scale_factor = 4.5/maxf(bounds.size.y,0.01)
-	for part in oak_parts:
+	var bounds: AABB = model.bounds
+	var scale_factor = height/maxf(bounds.size.y,0.01)
+	for part in model.parts:
 		var mm = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = part.mesh
@@ -578,9 +589,26 @@ func add_imported_oaks(parent: Node3D, points: Array[Vector3]) -> bool:
 		var inst = MultiMeshInstance3D.new()
 		inst.multimesh = mm
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		inst.visibility_range_end = 180.0
+		inst.visibility_range_end = distance
 		inst.visibility_range_end_margin = 15.0
 		parent.add_child(inst)
+	return true
+
+func add_imported_oaks(parent: Node3D, points: Array[Vector3]) -> bool:
+	var oaks: Array[Vector3] = []
+	var pines: Array[Vector3] = []
+	var palms: Array[Vector3] = []
+	for p in points:
+		var kind = posmod(floori(p.x*7+p.z*3),10)
+		if kind < 3 and not environment_model("tree_pine").parts.is_empty():
+			pines.append(p)
+		elif kind == 9 and not environment_model("tree_palm").parts.is_empty():
+			palms.append(p)
+		else:
+			oaks.append(p)
+	if not add_environment_model(parent,"tree_oak",oaks,4.5,180.0): return false
+	add_environment_model(parent,"tree_pine",pines,5.5,180.0)
+	add_environment_model(parent,"tree_palm",palms,4.8,150.0)
 	return true
 
 func setup_pedestrians(roads):
