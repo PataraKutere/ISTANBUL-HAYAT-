@@ -60,7 +60,7 @@ func _ready():
 			var a = Vector2(road.points[i][0],road.points[i][1])
 			var b = Vector2(road.points[i+1][0],road.points[i+1][1])
 			if a.distance_to(b)<0.01: continue
-			var count = maxi(1,ceili(a.distance_to(b)/16.0))
+			var count = maxi(1,ceili(a.distance_to(b)/4.0))
 			for j in range(count):
 				var p = a.lerp(b,float(j)/count)
 				var q = a.lerp(b,float(j+1)/count)
@@ -295,7 +295,7 @@ func build_road_chunk(records):
 			var key = Vector2(p[0],p[1])
 			junctions[key] = maxf(junctions.get(key,0.0),radius)
 	for key in junctions:
-		var center = Vector3(key.x,0.165,key.y)
+		var center = Vector3(key.x,0.20,key.y)
 		var radius = junctions[key]
 		for j in range(12):
 			var a = TAU*j/12.0
@@ -312,7 +312,7 @@ func build_road_chunk(records):
 	for road in records:
 		if road.tags.get("highway","") not in ["primary","secondary","tertiary","residential"]: continue
 		if road.tags.get("oneway","") == "yes": continue
-		var a = Vector3(road.points[0][0],0.19,road.points[0][1])
+		var a = Vector3(road.points[0][0],0.24,road.points[0][1])
 		var b = Vector3(road.points[1][0],0.19,road.points[1][1])
 		var length = a.distance_to(b)
 		if length < 1.0: continue
@@ -373,7 +373,7 @@ func build_road_chunk(records):
 		var p = road.points
 		var half_width = clampf(float(road.tags.get("width",str(float(road.tags.get("lanes","2"))*3.1))),2.0,28.0)*0.5
 		for i in range(p.size()-1):
-			var a = Vector3(p[i][0],0.25,p[i][1])
+			var a = Vector3(p[i][0],0.30,p[i][1])
 			var b = Vector3(p[i+1][0],0.25,p[i+1][1])
 			if a.distance_to(b)<0.01: continue
 			var n = (b-a).normalized().cross(Vector3.UP)
