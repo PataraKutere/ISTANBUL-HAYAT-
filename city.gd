@@ -156,6 +156,7 @@ func _ready():
 	env.ambient_light_color = Color(0.75,0.81,0.9)
 	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_light_color = Color(0.68,0.76,0.84)
 	world.environment = env
 	city_environment = env
@@ -163,7 +164,8 @@ func _ready():
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-30,0)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 85.0
+	sun.directional_shadow_max_distance = 110.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.light_energy = 1.15
 	add_child(sun)
 	daylight = sun
@@ -221,6 +223,16 @@ func _ready():
 	career.setup(data.roads,terrain,self)
 	var layer = CanvasLayer.new()
 	add_child(layer)
+	var hud_theme = Theme.new()
+	hud_theme.default_font_size = 18
+	var hud_style = StyleBoxFlat.new()
+	hud_style.bg_color = Color(0.055,0.085,0.12,0.88)
+	hud_style.set_corner_radius_all(8)
+	hud_style.set_content_margin_all(8)
+	hud_theme.set_stylebox("normal","Button",hud_style)
+	var hud_pressed = hud_style.duplicate()
+	hud_pressed.bg_color = Color(0.12,0.35,0.48,0.95)
+	hud_theme.set_stylebox("pressed","Button",hud_pressed)
 	ambience = AudioStreamPlayer.new()
 	var ambient_wave = AudioStreamWAV.new()
 	ambient_wave.format = AudioStreamWAV.FORMAT_16_BITS
@@ -279,7 +291,11 @@ func _ready():
 	layer.add_child(switch_button)
 	switch_button.pressed.connect(switch_owned_vehicle)
 	apply_vehicle_selection()
+	for control in layer.get_children():
+		if control is Button:
+			control.theme = hud_theme
 	camera_button = Button.new()
+	camera_button.theme = hud_theme
 	camera_button.text = "Kamera: Normal"
 	camera_button.position = Vector2(24,200)
 	layer.add_child(camera_button)
