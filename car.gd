@@ -1,6 +1,8 @@
 extends VehicleBody3D
 var held = {}
 var imported_wheels: Array[Node3D] = []
+var wheel_rest = {}
+var wheel_spin = 0.0
 var speed_label: Label
 func _ready():
 	mass = 1000
@@ -113,10 +115,16 @@ func collect_visual_wheels(node: Node):
 	for child in node.get_children():
 		if child is Node3D and ("wheel" in String(child.name).to_lower() or "tire" in String(child.name).to_lower()):
 			imported_wheels.append(child)
+			wheel_rest[child] = child.transform
 		else:
 			collect_visual_wheels(child)
 
 func _process(delta):
 	var speed = linear_velocity.dot(global_transform.basis.z)
+	wheel_spin = fmod(wheel_spin+speed*delta/0.35,TAU)
 	for wheel in imported_wheels:
-		wheel.rotate_object_local(Vector3.RIGHT,speed*delta/0.35)
+		var rest: Transform3D = wheel_rest[wheel]
+		wheel.transform = rest
+		if to_local(wheel.global_position).z > 0.4:
+			wheel.rotate_object_local(Vector3.UP,steering)
+		wheel.rotate_object_local(Vector3.RIGHT,wheel_spin)
