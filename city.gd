@@ -464,6 +464,27 @@ func add_street_details(parent: Node3D, positions: Array[Vector3]):
 			t.y = terrain.height(t.x,t.z)
 			trees.append(t)
 	add_detail_instances(parent,head,heads,Color(0.75,0.76,0.69),0.0,180.0)
+	var benches: Array[Vector3] = []
+	for p in positions:
+		if posmod(floori(p.x+p.z),13) == 0:
+			var q = p+Vector3(1.4,0,1.4)
+			q.y = terrain.height(q.x,q.z)
+			benches.append(q)
+	var seat = BoxMesh.new()
+	seat.size = Vector3(1.5,0.12,0.45)
+	add_detail_instances(parent,seat,benches,Color(0.35,0.21,0.12),0.48,75.0)
+	var back = BoxMesh.new()
+	back.size = Vector3(1.5,0.45,0.10)
+	var backs: Array[Vector3] = []
+	var legs: Array[Vector3] = []
+	for q in benches:
+		backs.append(q+Vector3(0,0,0.19))
+		legs.append(q+Vector3(-0.58,0,0))
+		legs.append(q+Vector3(0.58,0,0))
+	add_detail_instances(parent,back,backs,Color(0.35,0.21,0.12),0.76,75.0)
+	var leg = BoxMesh.new()
+	leg.size = Vector3(0.10,0.48,0.36)
+	add_detail_instances(parent,leg,legs,Color(0.18,0.18,0.18),0.24,75.0)
 	var sign_posts: Array[Vector3] = []
 	for p in positions:
 		if posmod(floori(p.x+p.z),11) != 0: continue
