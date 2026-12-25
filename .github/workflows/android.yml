@@ -76,6 +76,15 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
           fi
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+      - name: Fetch pinned CC0 vehicle assets
+        run: |
+          mkdir -p assets/vehicles
+          BASE=https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models
+          curl -fL --retry 3 "$BASE/sedan/sedan.glb" -o assets/vehicles/sedan.glb
+          curl -fL --retry 3 "$BASE/suv/suv.glb" -o assets/vehicles/suv.glb
+          echo "00049bc36f86a7ddf2ee392bd439dd6fcf2c0f326a9c75eda96ccc2661270d4a  assets/vehicles/sedan.glb" | sha256sum -c -
+          echo "b991b85867a1e1df9cae6e84a8332b2b3c62d73dae1c39a7ae3f0ee9c2741e16  assets/vehicles/suv.glb" | sha256sum -c -
+          echo "Kenney Car Kit - CC0 1.0 - https://kenney.nl/assets/car-kit" > assets/vehicles/LICENSE.txt
       - name: Import and smoke test
         run: |
           godot --headless --editor --path . --import
