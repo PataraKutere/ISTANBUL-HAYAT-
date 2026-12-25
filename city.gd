@@ -596,7 +596,8 @@ func setup_pedestrians(roads):
 		var anim = actor.find_children("*","AnimationPlayer",true,false)
 		for ap in anim:
 			for clip in ap.get_animation_list():
-				if "walk" in clip.to_lower():
+				if "walk" in clip.to_lower() or (ap.get_animation_list().size() == 1 and clip != "RESET"):
+					ap.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 					ap.play(clip)
 					break
 		pedestrian_actors.append(actor)
