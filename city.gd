@@ -1056,7 +1056,7 @@ func add_detail_instances(parent: Node3D, mesh: Mesh, points: Array[Vector3], co
 	inst.material_override = mat
 	inst.visibility_range_begin = near
 	inst.visibility_range_end = distance
-		inst.lod_bias = 0.65
+	inst.lod_bias = 0.65
 	inst.visibility_range_end_margin = 15.0
 	parent.add_child(inst)
 
@@ -1108,6 +1108,7 @@ func add_environment_model(parent: Node3D, name: String, points: Array[Vector3],
 		inst.multimesh = mm
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		inst.visibility_range_end = distance
+		inst.lod_bias = 0.65
 		inst.visibility_range_end_margin = 15.0
 		parent.add_child(inst)
 	return true
