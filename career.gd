@@ -140,7 +140,8 @@ func start_job(title: String, origin: Vector3):
 			nearest = d
 			pickup = p
 	if nearest == INF: return
-	var target_length = {"Kurye":180.0,"Yük":500.0,"Taksi":350.0,"Polis":280.0,"Ambulans":420.0,"Minibüs":450.0,"Otobüs":600.0}.get(title,350.0)
+	var job_level = 1 + int(career_counts.get(title,0))/5
+	var target_length = {"Kurye":180.0,"Yük":500.0,"Taksi":350.0,"Polis":280.0,"Ambulans":420.0,"Minibüs":450.0,"Otobüs":600.0}.get(title,350.0)*minf(1.8,1.0+float(job_level-1)*0.1)
 	var best = INF
 	for p in points:
 		var d = absf(p.distance_to(pickup)-target_length)
@@ -150,6 +151,7 @@ func start_job(title: String, origin: Vector3):
 	if destination.distance_to(pickup)<50: return
 	kind = title
 	reward = roundi(50+pickup.distance_to(destination)*float({"Kurye":0.4,"Yük":0.7,"Taksi":0.55,"Polis":0.65,"Ambulans":0.8,"Minibüs":0.65,"Otobüs":0.75}.get(title,0.5)))
+	reward = roundi(reward*minf(1.5,1.0+float(job_level-1)*0.05))
 	route_stops.clear()
 	stop_index = 0
 	stop_dwell = 0.0
