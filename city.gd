@@ -626,7 +626,9 @@ func update_pedestrians(delta):
 		p.y = terrain.height(p.x,p.z)
 		var actor = pedestrian_actors[i]
 		actor.visible = p.distance_squared_to(player.position)<6400.0
-		actor.process_mode = Node.PROCESS_MODE_INHERIT if actor.visible else Node.PROCESS_MODE_DISABLED
+		var desired_mode = Node.PROCESS_MODE_INHERIT if actor.visible else Node.PROCESS_MODE_DISABLED
+		if actor.process_mode != desired_mode:
+			actor.process_mode = desired_mode
 		if actor.visible:
 			actor.position = p
 			var direction = b-a if fposmod(phase,2.0)<1.0 else a-b
