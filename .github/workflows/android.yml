@@ -95,7 +95,15 @@ jobs:
           mkdir -p assets/environment
           curl -fL --retry 4 https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/tree_oak.glb -o assets/environment/tree_oak.glb
           python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/tree_oak.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="b136723ada4b5574b71f727120ab21fa579bf2fb"'
-          echo "Kenney Nature Kit CC0 https://kenney.nl/assets/nature-kit" > assets/environment/LICENSE.txt
+          curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/tree_pine.glb -o assets/environment/tree_pine.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/tree_pine.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="f1217a9ee5b1d8f2027d39fe6bd151d20be5ab84"'
+          curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/tree_palm.glb -o assets/environment/tree_palm.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/tree_palm.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="f9bcf4d90cfde7ef2863258442545e983740b2e4"'
+          curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/rock_large.glb -o assets/environment/rock_large.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/rock_large.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="40e1365a43b706bd78c2658b48b189c9a35f8923"'
+          curl -fL --retry 5 --retry-all-errors https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/building_house.glb -o assets/environment/building_house.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/building_house.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="870bf63ab3ddedbaa44e238b2025b98d5426d46e"'
+          echo "Kenney Nature Kit and City Kit CC0 https://kenney.nl/assets" > assets/environment/LICENSE.txt
       - name: Fetch licensed animated pedestrian
         run: |
           mkdir -p assets/people
