@@ -42,21 +42,51 @@ func _ready():
 	speed_label.position = Vector2(24,24)
 	speed_label.add_theme_font_size_override("font_size",32)
 	layer.add_child(speed_label)
-	for spec in [["Sol",Vector2(85,620)],["Sağ",Vector2(220,620)],["Gaz",Vector2(1190,490)],["Fren",Vector2(1190,620)]]:
+	var controls = Control.new()
+	layer.add_child(controls)
+	controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for spec in [["Sol","◀",false,0],["Sağ","▶",false,1],["Gaz","GAZ",true,0],["Fren","FREN",true,1]]:
 		var button = TouchScreenButton.new()
 		var rect = RectangleShape2D.new()
-		rect.size = Vector2(110,85)
+		rect.size = Vector2(108,92)
 		button.shape = rect
-		button.position = spec[1]
+		button.shape_centered = true
+		var panel = Panel.new()
+		panel.position = Vector2(-54,-46)
+		panel.size = rect.size
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style = StyleBoxFlat.new()
+		style.bg_color = Color(0.08,0.10,0.14,0.75)
+		style.set_corner_radius_all(18)
+		style.set_border_width_all(2)
+		style.border_color = Color(0.8,0.85,0.9,0.65)
+		panel.add_theme_stylebox_override("panel",style)
+		button.add_child(panel)
 		var label = Label.new()
-		label.text = spec[0]
-		label.add_theme_font_size_override("font_size",28)
-		label.position = Vector2(-35,-15)
-		button.add_child(label)
-		layer.add_child(button)
+		label.text = spec[1]
+		label.size = rect.size
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size",26)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(label)
+		controls.add_child(button)
 		var key = spec[0]
-		button.pressed.connect(func(): held[key] = true)
-		button.released.connect(func(): held[key] = false)
+		button.pressed.connect(func(): held[key] = true; style.bg_color = Color(0.2,0.45,0.65,0.9))
+		button.released.connect(func(): held[key] = false; style.bg_color = Color(0.08,0.10,0.14,0.75))
+		var layout = func():
+			var viewport_size = get_viewport().get_visible_rect().size
+			var scale_factor = clampf(viewport_size.y/480.0,0.55,1.5)
+			button.scale = Vector2.ONE*scale_factor
+			var margin = 70.0*scale_factor
+			var spacing = 125.0*scale_factor
+			if spec[2]:
+				button.position = Vector2(viewport_size.x-margin,viewport_size.y-margin-spacing*(1-int(spec[3])))
+			else:
+				button.position = Vector2(margin+spacing*int(spec[3]),viewport_size.y-margin)
+		get_viewport().size_changed.connect(layout)
+		layout.call()
 func _physics_process(delta):
 	var gas = Input.is_physical_key_pressed(KEY_W) or held.get("Gaz",false)
 	var stop = Input.is_physical_key_pressed(KEY_S) or held.get("Fren",false)
