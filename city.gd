@@ -887,3 +887,4 @@ func apply_vehicle_selection():
 	if not is_instance_valid(player): return
 	player.mass = 1200.0 if career.active_vehicle == 1 else 1000.0
 	player.set_meta("owned_vehicle_slot",career.active_vehicle)
+	player.select_vehicle_model(career.active_vehicle)
