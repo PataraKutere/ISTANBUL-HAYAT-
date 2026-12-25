@@ -8,6 +8,10 @@ var visual_clock = 0.0
 var focus: Node3D
 var route_candidates = []
 var route_clock = 0.0
+func lane_offset(tags: Dictionary) -> float:
+	var lanes = clampf(float(tags.get("lanes","2")),1.0,8.0)
+	var width = clampf(float(tags.get("width",str(lanes*3.1))),2.0,28.0)
+	return 0.0 if lanes == 1.0 else clampf(width*0.25,0.8,1.8)
 func signal_green(axis: int, seconds: float) -> bool:
 	var phase = fmod(seconds, 24.0)
 	return (phase < 10.0 if axis == 0 else phase >= 12.0 and phase < 22.0)
@@ -74,7 +78,7 @@ func setup(roads, terrain = null):
 		if str(road.tags.get("oneway","no")) == "-1":
 			points.reverse()
 			nodes.reverse()
-		route_candidates.append({"points":points,"nodes":nodes,"one_way":one_way,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
+		route_candidates.append({"points":points,"nodes":nodes,"one_way":one_way,"lane_offset":lane_offset(road.tags),"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
 		if agents.size() >= 24: continue
 		var car = AnimatableBody3D.new()
 		var visual = preload("res://assets/traffic_car.gd").new()
@@ -86,9 +90,9 @@ func setup(roads, terrain = null):
 		car.add_child(collision)
 		car.sync_to_physics = false
 		add_child(car)
-		car.position = points[0] + (points[1]-points[0]).normalized().cross(Vector3.UP)*1.4
+		car.position = points[0] + (points[1]-points[0]).normalized().cross(Vector3.UP)*lane_offset(road.tags)
 		car.rotation.y = atan2(points[1].x-points[0].x,points[1].z-points[0].z)
-		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":nodes,"one_way":one_way,"speed":0.0,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
+		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":nodes,"one_way":one_way,"lane_offset":lane_offset(road.tags),"speed":0.0,"cruise":10.0 if road.tags.get("highway","") == "tertiary" else 7.0})
 func _physics_process(delta):
 	elapsed += delta
 	route_clock += delta
@@ -103,6 +107,7 @@ func _physics_process(delta):
 				a.points = route.points
 				a.nodes = route.nodes
 				a.one_way = route.one_way
+				a.lane_offset = route.lane_offset
 				a.finished = false
 				a.cruise = route.cruise
 				a.target = 1
@@ -110,7 +115,7 @@ func _physics_process(delta):
 				a.speed = 0.0
 				var initial = route.points[1]-route.points[0]
 				initial.y = 0.0
-				a.node.position = route.points[0]+initial.normalized().cross(Vector3.UP)*1.4
+				a.node.position = route.points[0]+initial.normalized().cross(Vector3.UP)*float(a.lane_offset)
 				a.node.rotation.y = atan2(initial.x,initial.z)
 				break
 	visual_clock += delta
@@ -126,11 +131,13 @@ func _physics_process(delta):
 		lamp.material.emission = color if lamp.index == active else Color.BLACK
 	for a in agents:
 		var car = a.node
+		if a.get("finished",false): continue
+		if is_instance_valid(focus) and car.global_position.distance_squared_to(focus.global_position) > 550.0*550.0: continue
 		var target = a.points[a.target]
 		var previous = a.points[a.target-a.direction]
 		var forward = (target-previous)
 		forward.y = 0.0
-		var lane = forward.normalized().cross(Vector3.UP)*1.4
+		var lane = forward.normalized().cross(Vector3.UP)*float(a.lane_offset)
 		target += lane
 		if elevation != null: target.y = elevation.height(target.x,target.z)+0.8
 		var offset = target-car.position
