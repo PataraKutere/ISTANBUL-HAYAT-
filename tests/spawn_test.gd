@@ -33,4 +33,35 @@ func run():
 			quit(1)
 			return
 	print("Real city 30 second spawn regression passed")
+	var wall: CollisionShape3D
+	for chunk in city.active_chunks.values():
+		for body in chunk.get_children():
+			if body is StaticBody3D:
+				for shape in body.get_children():
+					if shape is CollisionShape3D and shape.shape is BoxShape3D and shape.shape.size.x > 4.0:
+						wall = shape
+						break
+			if is_instance_valid(wall): break
+		if is_instance_valid(wall): break
+	if not is_instance_valid(wall):
+		push_error("No real building wall collider found")
+		quit(1)
+		return
+	var normal = wall.global_transform.basis.z.normalized()
+	var center = wall.global_position
+	center.y = city.terrain.height(center.x,center.z)+1.0
+	var state = city.get_world_3d().direct_space_state
+	for side in [-1.0,1.0]:
+		var query = PhysicsRayQueryParameters3D.create(center+normal*side*2.0,center-normal*side*0.1)
+		query.exclude = [city.player.get_rid()]
+		var hit = state.intersect_ray(query)
+		if hit.is_empty() or not hit.collider is StaticBody3D:
+			push_error("Real building wall missing collision on side "+str(side))
+			quit(1)
+			return
+	if not city.player.continuous_cd:
+		push_error("Vehicle CCD disabled")
+		quit(1)
+		return
+	print("Real building two-sided wall and vehicle CCD regression passed")
 	quit(0)
