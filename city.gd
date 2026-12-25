@@ -11,7 +11,7 @@ var spawn_ready = false
 var last_chunk = Vector2i(99999,99999)
 var shared_plaster: NoiseTexture2D
 var shared_asphalt: NoiseTexture2D
-var pedestrians: MultiMeshInstance3D
+var pedestrian_actors: Array[Node3D] = []
 var pedestrian_routes: Array = []
 var pedestrian_clock = 0.0
 func _process(_delta):
@@ -584,31 +584,37 @@ func setup_pedestrians(roads):
 			var offset = (b-a).normalized().cross(Vector3.UP)*3.8 if road.tags.get("highway","") == "residential" else Vector3.ZERO
 			pedestrian_routes.append([a+offset,b+offset])
 	if pedestrian_routes.is_empty(): return
-	var mesh = CapsuleMesh.new()
-	mesh.radius = 0.24
-	mesh.height = 1.65
-	mesh.radial_segments = 8
-	mesh.rings = 4
-	var mm = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = mini(48,pedestrian_routes.size())
-	pedestrians = MultiMeshInstance3D.new()
-	pedestrians.multimesh = mm
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.22,0.31,0.43)
-	pedestrians.material_override = mat
-	add_child(pedestrians)
+	var path = "res://assets/people/pedestrian.glb"
+	if not ResourceLoader.exists(path): return
+	var packed = load(path) as PackedScene
+	if packed == null: return
+	for i in range(mini(24,pedestrian_routes.size())):
+		var actor = packed.instantiate() as Node3D
+		if actor == null: continue
+		add_child(actor)
+		actor.visible = false
+		var anim = actor.find_children("*","AnimationPlayer",true,false)
+		for ap in anim:
+			for clip in ap.get_animation_list():
+				if "walk" in clip.to_lower():
+					ap.play(clip)
+					break
+		pedestrian_actors.append(actor)
 
 func update_pedestrians(delta):
-	if not is_instance_valid(pedestrians) or not is_instance_valid(player): return
+	if pedestrian_actors.is_empty() or not is_instance_valid(player): return
 	pedestrian_clock += delta
-	for i in range(pedestrians.multimesh.instance_count):
+	for i in range(pedestrian_actors.size()):
 		var route = pedestrian_routes[(i*17)%pedestrian_routes.size()]
 		var a: Vector3 = route[0]
 		var b: Vector3 = route[1]
-		var t = pingpong((pedestrian_clock*1.35+i*3.0)/a.distance_to(b),1.0)
-		var p = a.lerp(b,t)
-		p.y = terrain.height(p.x,p.z)+0.825
-		var basis = Basis.IDENTITY if p.distance_to(player.position)<120.0 else Basis.IDENTITY.scaled(Vector3.ZERO)
-		pedestrians.multimesh.set_instance_transform(i,Transform3D(basis,p))
+		var phase = (pedestrian_clock*1.35+i*3.0)/a.distance_to(b)
+		var p = a.lerp(b,pingpong(phase,1.0))
+		p.y = terrain.height(p.x,p.z)
+		var actor = pedestrian_actors[i]
+		actor.visible = p.distance_squared_to(player.position)<6400.0
+		actor.process_mode = Node.PROCESS_MODE_INHERIT if actor.visible else Node.PROCESS_MODE_DISABLED
+		if actor.visible:
+			actor.position = p
+			var direction = b-a if fposmod(phase,2.0)<1.0 else a-b
+			actor.rotation.y = atan2(direction.x,direction.z)
