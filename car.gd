@@ -1,5 +1,9 @@
 extends VehicleBody3D
 var held = {}
+var driving_buttons: Dictionary = {}
+var driving_edit = false
+var driving_touch = -1
+var driving_selected: TouchScreenButton
 var exploration_mode = false
 var indoor_mode = false
 var reverse_engaged = false
@@ -101,6 +105,21 @@ func _ready():
 	layer.add_child(controls)
 	controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var edit = Button.new()
+	edit.text = "Sürüş düzeni"
+	edit.position = Vector2(24,520)
+	layer.add_child(edit)
+	edit.pressed.connect(func():
+		driving_edit = not driving_edit
+		held.clear()
+		edit.text = "Sürüşü kaydet" if driving_edit else "Sürüş düzeni"
+		if not driving_edit:
+			var cfg = ConfigFile.new()
+			cfg.load("user://settings.cfg")
+			for key in driving_buttons:
+				cfg.set_value("driving_layout",key,driving_buttons[key].position/get_viewport().get_visible_rect().size)
+			cfg.save("user://settings.cfg")
+	)
 	for spec in [["Sol","◀",false,0],["Sağ","▶",false,1],["Gaz","GAZ",true,0],["Fren","FREN",true,1]]:
 		var button = TouchScreenButton.new()
 		var rect = RectangleShape2D.new()
@@ -128,7 +147,8 @@ func _ready():
 		panel.add_child(label)
 		controls.add_child(button)
 		var key = spec[0]
-		button.pressed.connect(func(): held[key] = true; style.bg_color = Color(0.2,0.45,0.65,0.9))
+		driving_buttons[key] = button
+		button.pressed.connect(func(): held[key] = not driving_edit; style.bg_color = Color(0.2,0.45,0.65,0.9))
 		button.released.connect(func(): held[key] = false; style.bg_color = Color(0.08,0.10,0.14,0.75))
 		var layout = func():
 			var viewport_size = get_viewport().get_visible_rect().size
@@ -140,10 +160,14 @@ func _ready():
 				button.position = Vector2(viewport_size.x-margin,viewport_size.y-margin-spacing*(1-int(spec[3])))
 			else:
 				button.position = Vector2(margin+spacing*int(spec[3]),viewport_size.y-margin)
+			var cfg = ConfigFile.new()
+			cfg.load("user://settings.cfg")
+			if cfg.has_section_key("driving_layout",key):
+				button.position = cfg.get_value("driving_layout",key)*viewport_size
 		get_viewport().size_changed.connect(layout)
 		layout.call()
 func _physics_process(delta):
-	var gas = Input.is_physical_key_pressed(KEY_W) or held.get("Gaz",false)
+	var gas = not driving_edit and (Input.is_physical_key_pressed(KEY_W) or held.get("Gaz",false))
 	var stop = Input.is_physical_key_pressed(KEY_S) or held.get("Fren",false)
 	var left = Input.is_physical_key_pressed(KEY_A) or held.get("Sol",false)
 	var right = Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false)
@@ -222,3 +246,20 @@ func select_vehicle_model(slot: int):
 	collect_visual_wheels(vehicle_model)
 	for visual in fallback_visuals:
 		visual.hide()
+
+func _input(event):
+	if not driving_edit: return
+	if event is InputEventScreenTouch:
+		if event.pressed and driving_touch == -1:
+			for key in driving_buttons:
+				var button: TouchScreenButton = driving_buttons[key]
+				if event.position.distance_to(button.position) < 65.0*button.scale.x:
+					driving_selected = button
+					driving_touch = event.index
+					break
+		elif not event.pressed and event.index == driving_touch:
+			driving_touch = -1
+			driving_selected = null
+	elif event is InputEventScreenDrag and event.index == driving_touch and is_instance_valid(driving_selected):
+		var margin = Vector2(55,48)*driving_selected.scale
+		driving_selected.position = (driving_selected.position+event.relative).clamp(margin,get_viewport().get_visible_rect().size-margin)
