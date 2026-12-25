@@ -5,6 +5,9 @@ var experience: int = 0
 var career_counts: Dictionary = {}
 var total_earned: int = 0
 var fuel: float = 100.0
+var owned_home = false
+var owned_garage = false
+var owned_vehicle = false
 var last_position: Vector3
 var has_last_position = false
 var phase: int = 0
@@ -34,6 +37,9 @@ func setup(roads, terrain, city):
 		career_counts = save.get_value("career","counts",{})
 		total_earned = maxi(balance,int(save.get_value("career","total_earned",balance)))
 		fuel = clampf(float(save.get_value("career","fuel",100.0)),0.0,100.0)
+		owned_home = bool(save.get_value("career","home",false))
+		owned_garage = bool(save.get_value("career","garage",false))
+		owned_vehicle = bool(save.get_value("career","vehicle",false))
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	var panel = VBoxContainer.new()
@@ -43,6 +49,17 @@ func setup(roads, terrain, city):
 	panel.add_child(status)
 	var row = HBoxContainer.new()
 	panel.add_child(row)
+	var shop = HBoxContainer.new()
+	panel.add_child(shop)
+	for item in [["Ev",15000],["Garaj",5000],["Araç",10000]]:
+		var purchase = Button.new()
+		purchase.text = "%s (%d TL)" % item
+		shop.add_child(purchase)
+		purchase.pressed.connect(func():
+			if buy_property(item[0],item[1]):
+				purchase.text = item[0]+" ✓"
+				purchase.disabled = true
+		)
 	var refuel = Button.new()
 	refuel.text = "Yakıt al (100 TL)"
 	panel.add_child(refuel)
@@ -142,4 +159,25 @@ func persist_economy():
 	save.load("user://career.cfg")
 	save.set_value("career","balance",balance)
 	save.set_value("career","fuel",fuel)
+	save.set_value("career","home",owned_home)
+	save.set_value("career","garage",owned_garage)
+	save.set_value("career","vehicle",owned_vehicle)
 	save.save("user://career.cfg")
+
+func buy_property(kind: String, price: int) -> bool:
+	if price <= 0 or balance < price: return false
+	match kind:
+		"Ev":
+			if owned_home: return false
+			owned_home = true
+		"Garaj":
+			if owned_garage: return false
+			owned_garage = true
+		"Araç":
+			if owned_vehicle: return false
+			owned_vehicle = true
+		_: return false
+	balance -= price
+	persist_economy()
+	update_status()
+	return true
