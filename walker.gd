@@ -29,28 +29,17 @@ func _ready():
 					break
 	controls = CanvasLayer.new()
 	add_child(controls)
-	for spec in []:
-		var button = TouchScreenButton.new()
-		var shape = RectangleShape2D.new()
-		shape.size = Vector2(62,62)
-		button.shape = shape
-		var label = Label.new()
-		label.text = spec[1]
-		label.position = Vector2(-30,-30)
-		label.size = Vector2(60,60)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size",32)
-		button.add_child(label)
-		controls.add_child(button)
-		var key = spec[0]
-		button.pressed.connect(func(): held[key] = true)
-		button.released.connect(func(): held[key] = false)
-		var layout = func():
-			var h = get_viewport().get_visible_rect().size.y
-			button.position = Vector2(45+spec[2]*70,h-185+spec[3]*70)
-		get_viewport().size_changed.connect(layout)
-		layout.call()
+	var ring = Panel.new()
+	ring.size = Vector2(140,140)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color(0.1,0.1,0.1,0.35)
+	style.set_corner_radius_all(70)
+	ring.add_theme_stylebox_override("panel",style)
+	controls.add_child(ring)
+	var layout = func(): ring.position = Vector2(24,get_viewport().get_visible_rect().size.y-164)
+	get_viewport().size_changed.connect(layout)
+	layout.call()
 func _physics_process(delta):
 	var x = float(Input.is_physical_key_pressed(KEY_D) or held.get("Sağ",false))-float(Input.is_physical_key_pressed(KEY_A) or held.get("Sol",false))
 	var z = float(Input.is_physical_key_pressed(KEY_W) or held.get("İleri",false))-float(Input.is_physical_key_pressed(KEY_S) or held.get("Geri",false))
