@@ -9,12 +9,19 @@ func _ready():
 	shape.shape = box
 	shape.position.y = 0.45
 	add_child(shape)
+	var model_path = "res://assets/vehicles/sedan.glb"
+	if ResourceLoader.exists(model_path):
+		var model = load(model_path).instantiate()
+		model.scale = Vector3.ONE
+		model.position.y = -0.1
+		add_child(model)
 	var body = MeshInstance3D.new()
 	var mesh = BoxMesh.new()
 	mesh.size = box.size
 	body.mesh = mesh
 	body.position = shape.position
 	add_child(body)
+	body.visible = not ResourceLoader.exists(model_path)
 	for x in [-0.85,0.85]:
 		for z in [-1.3,1.3]:
 			var wheel = VehicleWheel3D.new()
@@ -36,6 +43,7 @@ func _ready():
 			visual.mesh = tire
 			visual.rotation.z = PI/2
 			wheel.add_child(visual)
+			visual.visible = not ResourceLoader.exists(model_path)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	speed_label = Label.new()
