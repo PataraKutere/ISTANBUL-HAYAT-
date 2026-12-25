@@ -14,7 +14,7 @@ func box(size:Vector3,pos:Vector3,color:Color):
 	m.size = size
 	return part(m,pos,color)
 func _ready():
-	var model_path = "res://assets/vehicles/suv.glb" if get_instance_id()%2 == 0 else "res://assets/vehicles/sedan.glb"
+	var model_path = "res://assets/vehicles/suv_traffic.glb" if get_instance_id()%2 == 0 else "res://assets/vehicles/sedan_traffic.glb"
 	if ResourceLoader.exists(model_path):
 		var model = load(model_path).instantiate()
 		add_child(model)
