@@ -3,6 +3,7 @@ var agents = []
 var elevation = null
 var signals = {}
 var elapsed = 0.0
+var signal_visuals = []
 func signal_green(axis: int, seconds: float) -> bool:
 	var phase = fmod(seconds, 24.0)
 	return (phase < 10.0 if axis == 0 else phase >= 12.0 and phase < 22.0)
@@ -13,6 +14,35 @@ func setup(roads, terrain = null):
 		for i in range(road.nodes.size()):
 			var id = str(road.nodes[i])
 			signals[id] = signals.get(id,0)+1
+	var placed = {}
+	for road in roads:
+		for i in range(road.nodes.size()):
+			var id = str(road.nodes[i])
+			if signals.get(id,0) < 3 or placed.has(id): continue
+			placed[id] = true
+			var p = road.points[i]
+			var pole = Node3D.new()
+			add_child(pole)
+			pole.position = Vector3(p[0]+3.0,terrain.height(p[0]+3.0,p[1]+3.0) if terrain != null else 0.0,p[1]+3.0)
+			var stem = MeshInstance3D.new()
+			var cylinder = CylinderMesh.new()
+			cylinder.top_radius = 0.08
+			cylinder.bottom_radius = 0.08
+			cylinder.height = 3.2
+			stem.mesh = cylinder
+			stem.position.y = 1.6
+			pole.add_child(stem)
+			for axis in [0,1]:
+				var lamp = MeshInstance3D.new()
+				var housing = BoxMesh.new()
+				housing.size = Vector3(0.3,0.45,0.3)
+				lamp.mesh = housing
+				lamp.position = Vector3(0.22*axis,3.1,0.22*(1-axis))
+				var mat = StandardMaterial3D.new()
+				mat.emission_enabled = true
+				lamp.material_override = mat
+				pole.add_child(lamp)
+				signal_visuals.append({"material":mat,"axis":axis})
 	var mesh = BoxMesh.new()
 	mesh.size = Vector3(1.7,1.4,3.8)
 	for road in roads:
@@ -36,6 +66,10 @@ func setup(roads, terrain = null):
 		agents.append({"node":car,"points":points,"target":1,"direction":1,"nodes":road.nodes})
 func _physics_process(delta):
 	elapsed += delta
+	for lamp in signal_visuals:
+		var color = Color.GREEN if signal_green(lamp.axis,elapsed) else Color.RED
+		lamp.material.albedo_color = color
+		lamp.material.emission = color
 	for a in agents:
 		var car = a.node
 		var target = a.points[a.target]
