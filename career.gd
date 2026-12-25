@@ -33,7 +33,7 @@ func setup(roads, terrain, city):
 	panel.add_child(status)
 	var row = HBoxContainer.new()
 	panel.add_child(row)
-	for title in ["Kurye","Yük","Taksi"]:
+	for title in ["Kurye","Yük","Taksi","Polis","Ambulans"]:
 		var button = Button.new()
 		button.text = title
 		row.add_child(button)
@@ -60,15 +60,16 @@ func start_job(title: String, origin: Vector3):
 			nearest = d
 			pickup = p
 	if nearest == INF: return
+	var target_length = {"Kurye":180.0,"Yük":500.0,"Taksi":350.0,"Polis":280.0,"Ambulans":420.0}.get(title,350.0)
 	var best = INF
 	for p in points:
-		var d = absf(p.distance_to(pickup)-350.0)
+		var d = absf(p.distance_to(pickup)-target_length)
 		if d<best:
 			best = d
 			destination = p
 	if destination.distance_to(pickup)<50: return
 	kind = title
-	reward = roundi(50+pickup.distance_to(destination)*(0.4 if title=="Kurye" else 0.7 if title=="Yük" else 0.55))
+	reward = roundi(50+pickup.distance_to(destination)*float({"Kurye":0.4,"Yük":0.7,"Taksi":0.55,"Polis":0.65,"Ambulans":0.8}.get(title,0.5)))
 	phase = 1
 	marker.position = pickup
 	marker.visible = true
@@ -96,5 +97,9 @@ func tick(position: Vector3, speed: float):
 func update_status(distance: float = 0.0):
 	status.text = "Bakiye: %d TL | Görev: %d" % [balance,completed]
 	if phase != 0:
-		status.text += "\n%s: %s | %d m | %d TL" % [kind,"Alım noktasına git" if phase==1 else "Teslim noktasına git",roundi(distance),reward]
+		status.text += "\n%s: %s | %d m | %d TL" % [kind,mission_instruction(),roundi(distance),reward]
 		status.text += " | Yön: " + bearing
+
+func mission_instruction() -> String:
+	var stages = {"Kurye":["Paketi al","Paketi teslim et"],"Yük":["Yükleme noktasına git","Yükü boşalt"],"Taksi":["Yolcuyu al","Yolcuyu bırak"],"Polis":["İhbar noktasına git","Kontrol noktasına dön"],"Ambulans":["Hasta alım noktasına git","Hastaneye ulaş"]}
+	return stages.get(kind,["Alım noktasına git","Teslim noktasına git"])[0 if phase==1 else 1]
