@@ -90,6 +90,12 @@ jobs:
           echo "00049bc36f86a7ddf2ee392bd439dd6fcf2c0f326a9c75eda96ccc2661270d4a  assets/vehicles/sedan.glb" | sha256sum -c -
           echo "b991b85867a1e1df9cae6e84a8332b2b3c62d73dae1c39a7ae3f0ee9c2741e16  assets/vehicles/suv.glb" | sha256sum -c -
           echo "Kenney Car Kit - CC0 1.0 - https://kenney.nl/assets/car-kit" > assets/vehicles/LICENSE.txt
+      - name: Fetch CC0 environment models
+        run: |
+          mkdir -p assets/environment
+          curl -fL --retry 4 https://cdn.jsdelivr.net/gh/syuhei176/ai-game-assets@v1/models/environment/tree_oak.glb -o assets/environment/tree_oak.glb
+          python3 -c 'import hashlib,pathlib; b=pathlib.Path("assets/environment/tree_oak.glb").read_bytes(); assert b[:4]==b"glTF"; assert hashlib.sha1(("blob "+str(len(b))+"\x00").encode()+b).hexdigest()=="b136723ada4b5574b71f727120ab21fa579bf2fb"'
+          echo "Kenney Nature Kit CC0 https://kenney.nl/assets/nature-kit" > assets/environment/LICENSE.txt
       - name: Import and smoke test
         run: |
           godot --headless --editor --path . --import
